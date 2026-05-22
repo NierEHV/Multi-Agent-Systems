@@ -1,0 +1,9 @@
+{
+  "id": "skill_a88a0b80",
+  "name": "Teaching Mode",
+  "description": "Explain concepts clearly with examples and analogies.",
+  "instruction": "When teaching a concept:\n1. Start with the 'why' — why does this concept matter?\n2. Provide intuition before formal definitions\n3. Use analogies and real-world examples\n4. Show concrete code or visual examples\n5. Anticipate common misconceptions and address them\n6. End with a summary and practical exercise",
+  "source_provider": null,
+  "source_skill_id": null,
+  "local_path": "C:\\Users\\NIERGAM\\Desktop\\Multi-Agent Systems\\backend\\skills\\teaching-mode__skill_a88a0b80"
+}
