@@ -1,19 +1,56 @@
-backend/.venv/
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.spec
+
+# Virtual environments
 .venv/
+backend/.venv/
+
+# Environment
 .env
-openclaw-main/
-agentic-workflow-playground-ui/
+.env.*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs
+*.log
+backend/uvicorn*.log
+
+# Backend
 backend/.runtime/
 backend/data/*.db
-backend/uvicorn*.log
 backend/generated/
+backend/build/
+backend/dist/
+
+# Frontend
 frontend/dist/
 frontend/node_modules/
-agentic-workflow-playground-ui/node_modules/
+
+# Desktop
 desktop/node_modules/
 desktop/.artifacts/
 desktop/release/
 desktop/dist/
-backend/build/
-backend/dist/
-backend/*.spec
+
+# Temp directories
+openclaw-main/
+agentic-workflow-playground-ui/
+agentic-workflow-playground-ui/node_modules/
