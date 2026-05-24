@@ -5,5 +5,5 @@
   "instruction": "When reviewing code:\n1. Understand the purpose and context of the changes\n2. Check for correctness: edge cases, error handling, logic flaws\n3. Check for security: injection, auth, data exposure\n4. Check for maintainability: naming, comments, complexity\n5. Check for performance: unnecessary work, resource leaks\n6. Provide actionable, constructive feedback",
   "source_provider": null,
   "source_skill_id": null,
-  "local_path": "C:\\Users\\NIERGAM\\Desktop\\Multi-Agent Systems\\backend\\skills\\code-review__skill_40d9322a"
+  "local_path": "./code-review__skill_40d9322a"
 }

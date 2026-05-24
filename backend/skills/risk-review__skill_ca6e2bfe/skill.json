@@ -5,5 +5,5 @@
   "instruction": "When reviewing risks:\n1. Identify technical risks: dependencies, performance, scalability\n2. Identify process risks: timeline, resource, communication gaps\n3. Prioritize risks by impact and likelihood\n4. For each risk, propose concrete mitigation steps\n5. Define early warning signs to monitor\n6. Suggest contingency plans for high-impact risks",
   "source_provider": null,
   "source_skill_id": null,
-  "local_path": "C:\\Users\\NIERGAM\\Desktop\\Multi-Agent Systems\\backend\\skills\\risk-review__skill_ca6e2bfe"
+  "local_path": "./risk-review__skill_ca6e2bfe"
 }

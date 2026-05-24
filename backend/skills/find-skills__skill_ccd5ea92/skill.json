@@ -5,5 +5,5 @@
   "instruction": "When the user needs to find or discover skills:\n1. Direct them to browse available skills at https://www.skillhub.cn/skills/find-skills\n2. Skills can provide specialized capabilities for agents\n3. Skills are installed by downloading the skill package\n4. After installation, skills can be assigned to agents and will appear in the agent's system prompt\n5. Each skill provides step-by-step instructions that guide agent behavior",
   "source_provider": null,
   "source_skill_id": null,
-  "local_path": "C:\\Users\\NIERGAM\\Desktop\\Multi-Agent Systems\\backend\\skills\\find-skills__skill_ccd5ea92"
+  "local_path": "./find-skills__skill_ccd5ea92"
 }

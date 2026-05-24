@@ -5,5 +5,5 @@
   "instruction": "When solving complex problems:\n1. Restate the problem in your own words\n2. Identify key constraints and assumptions\n3. Break the problem into manageable sub-problems\n4. Solve each sub-problem systematically\n5. Combine solutions and verify correctness\n6. Reflect on edge cases and potential issues",
   "source_provider": null,
   "source_skill_id": null,
-  "local_path": "C:\\Users\\NIERGAM\\Desktop\\Multi-Agent Systems\\backend\\skills\\structured-reasoning__skill_690b9f1c"
+  "local_path": "./structured-reasoning__skill_690b9f1c"
 }
