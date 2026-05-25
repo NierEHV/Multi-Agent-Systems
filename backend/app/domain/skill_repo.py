@@ -848,6 +848,7 @@ class SkillRepo(BaseRepo):
 
     def delete_skill(self, skill_id: str) -> bool:
         skill_dir = self._find_existing_skill_dir(skill_id)
+        deleted = False
         with self._connect() as connection:
             cursor = connection.execute(
                 """
@@ -857,10 +858,11 @@ class SkillRepo(BaseRepo):
                 (skill_id,),
             )
             deleted = cursor.rowcount > 0
-        if deleted and skill_dir is not None and skill_dir.exists():
+        if skill_dir is not None and skill_dir.exists():
             try:
                 import shutil
                 shutil.rmtree(skill_dir)
+                deleted = True
             except OSError:
                 pass
         return deleted
