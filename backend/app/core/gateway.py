@@ -9,7 +9,7 @@ from ..settings_bridge import settings
 
 def create_openai_client(api_key: str, base_url: str) -> OpenAI | None:
     """Create an OpenAI client if api_key is configured."""
-    if not api_key:
+    if not api_key.strip():
         return None
     return OpenAI(api_key=api_key, base_url=base_url)
 
