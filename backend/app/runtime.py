@@ -21,7 +21,8 @@ from openai import OpenAI
 
 from .mcp_client import MCPStdioClient
 from .schemas import AgentDefinition
-from .core import fs_sandbox, llm_ops, prompts, tool_builtin, tool_mcp, tool_retry, tool_skill
+from .core import fs_sandbox, gateway, llm_ops, prompts, tool_builtin, tool_mcp, tool_retry, tool_skill
+from .core.tool_registry import dispatch_tool
 from .settings_bridge import settings
 
 
@@ -57,18 +58,11 @@ class LLMGateway:
 
     def refresh_client(self) -> None:
         self.api_configured = bool(settings.OPENAI_API_KEY)
-        self.client = (
-            OpenAI(
-                api_key=settings.OPENAI_API_KEY,
-                base_url=settings.OPENAI_BASE_URL,
-            )
-            if self.api_configured
-            else None
-        )
+        self.client = gateway.create_openai_client(settings.OPENAI_API_KEY, settings.OPENAI_BASE_URL)
 
     def _resolve_agent_client(self, agent: AgentDefinition) -> tuple[OpenAI | None, str | None]:
-        return llm_ops._resolve_agent_client(
-            agent, store=self._store, client=self.client, model=settings.OPENAI_MODEL
+        return gateway.resolve_agent_client(
+            agent, store=self._store, default_client=self.client, default_model=settings.OPENAI_MODEL
         )
 
     def route(self, user_input: str, agents: Iterable[AgentDefinition]) -> tuple[str, str]:
@@ -131,7 +125,6 @@ class LLMGateway:
             client=self.client,
             api_configured=self.api_configured,
             model=settings.OPENAI_MODEL,
-            _resolve_agent_client=self._resolve_agent_client,
             _compose_system_prompt=self._compose_system_prompt,
             _get_executable_skills=self._get_executable_skills,
             _run_agent_with_tools=self._run_agent_with_tools,
@@ -596,22 +589,12 @@ class LLMGateway:
         args: dict[str, Any],
         tool_registry: dict[str, dict[str, Any]],
     ) -> tuple[str, dict[str, Any]]:
-        tool = tool_registry.get(function_name)
-        if not tool:
-            message = f"Tool '{function_name}' is not registered."
-            return message, {
-                "ok": False,
-                "error": message,
-                "generated_files": [],
-                "output_dir": None,
-                "skill_id": None,
-                "skill_name": None,
-            }
-        if str(tool.get("tool_kind") or "skill") == "builtin":
-            return self._execute_builtin_tool(function_name, args, tool)
-        if str(tool.get("tool_kind") or "") == "mcp":
-            return self._execute_mcp_tool(function_name, args, tool)
-        return self._execute_local_skill_tool(function_name, args, tool_registry)
+        return dispatch_tool(
+            function_name, args, tool_registry,
+            execute_builtin=self._execute_builtin_tool,
+            execute_mcp=self._execute_mcp_tool,
+            execute_skill=self._execute_local_skill_tool,
+        )
 
     def _fallback_agent_response(
         self,

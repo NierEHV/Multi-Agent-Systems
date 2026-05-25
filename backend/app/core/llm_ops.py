@@ -12,6 +12,9 @@ from ..mcp_client import MCPStdioClient
 from ..schemas import AgentDefinition
 from ..settings_bridge import settings
 
+from . import gateway
+from .tool_registry import build_tools_payload
+
 logger = logging.getLogger(__name__)
 
 
@@ -400,35 +403,6 @@ def finalize(
     return (response.choices[0].message.content or "").strip()
 
 
-def _resolve_agent_client(
-    agent: AgentDefinition,
-    *,
-    store: Any,
-    client: OpenAI | None,
-    model: str,
-) -> tuple[OpenAI | None, str | None]:
-    """Resolve a per-agent OpenAI client and model based on model_profile_id.
-
-    If the agent has a model_profile_id referencing one of the global
-    model_profiles, create a temporary client with that profile's
-    credentials.  Otherwise fall back to the global client and model.
-    Returns (client, model_string).
-    """
-    profile_id = getattr(agent, "model_profile_id", None)
-    if profile_id:
-        stored = store.get_app_settings_payload()
-        profiles = stored.get("model_profiles", []) if isinstance(stored, dict) else []
-        for profile in profiles:
-            if isinstance(profile, dict) and profile.get("id") == profile_id:
-                api_key = str(profile.get("api_key") or "").strip() or settings.OPENAI_API_KEY
-                base_url = str(profile.get("base_url") or "").strip() or settings.OPENAI_BASE_URL
-                profile_model = str(profile.get("model") or "").strip() or model
-                if api_key:
-                    return OpenAI(api_key=api_key, base_url=base_url), profile_model
-                break
-    return client, agent.model or model
-
-
 def run_agent(
     agent: AgentDefinition,
     user_input: str,
@@ -437,7 +411,6 @@ def run_agent(
     client: OpenAI | None,
     api_configured: bool,
     model: str,
-    _resolve_agent_client: Any,
     _compose_system_prompt: Any,
     _get_executable_skills: Any,
     _run_agent_with_tools: Any,
@@ -484,8 +457,8 @@ def run_agent(
             except Exception as exc:
                 logger.warning("Failed to start MCP server '%s': %s", mcp_server.name, exc)
 
-    agent_client, agent_model = _resolve_agent_client(
-        agent, store=store, client=client, model=model
+    agent_client, agent_model = gateway.resolve_agent_client(
+        agent, store=store, default_client=client, default_model=model
     )
     if agent_client is None:
         return _fallback_agent_response(agent, user_input, system_prompt)
@@ -566,20 +539,7 @@ def _run_agent_with_tools(
 
     tool_registry = {item["name"]: item for item in filtered_skills}
 
-    def build_tools_payload() -> list[dict[str, Any]]:
-        return [
-            {
-                "type": "function",
-                "function": {
-                    "name": item["name"],
-                    "description": item["description"] or f"Execute skill {item['skill_name']}",
-                    "parameters": item["input_schema"],
-                },
-            }
-            for item in tool_registry.values()
-        ]
-
-    tools_payload = build_tools_payload()
+    tools_payload = build_tools_payload(tool_registry)
 
     for _ in range(4):
         request_args: dict[str, Any] = {
@@ -749,7 +709,7 @@ def _run_agent_with_tools(
                 )
                 if not _is_recoverable_tool_error(function_name=function_name, tool_meta=tool_meta):
                     tool_registry.pop(function_name, None)
-                    tools_payload = build_tools_payload()
+                    tools_payload = build_tools_payload(tool_registry)
                 continue
             messages.append(
                 {
