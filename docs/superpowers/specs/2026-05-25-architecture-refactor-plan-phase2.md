@@ -1,6 +1,16 @@
 # Plan: Architecture Refactor — Phase 2 (Dependency Injection)
 
 **Design doc**: `docs/superpowers/specs/2026-05-25-architecture-refactor-design.md`
+**Status**: COMPLETED (2026-05-25)
+
+## Result Summary
+
+| Metric | Before | After |
+|--------|--------|-------|
+| Module-level singletons | 2 (`store`, `llm_gateway`) | 0 in routes |
+| Routes using globals | All 20+ handlers | 0 (all via `Depends()`) |
+| Circular import risk | High (cross-module imports) | Low (lazy singleton pattern) |
+| Backward compat | — | 100% (all API signatures unchanged) |
 
 ## File Structure
 
@@ -88,8 +98,20 @@ Then replace all 4 internal `store.xxx(...)` calls with `self._store.xxx(...)`.
 
 Replace direct `store` and `llm_gateway` usage with dependency calls.
 
-### Task 5: Smoke Test
+### Task 5: Smoke Test ✓
 
 - Verify imports work (no circular deps)
 - Verify CRUD operations through routes
 - Verify `seed_defaults()` still works
+
+## Branch
+
+`master` — merged directly.
+
+## Completion Notes
+
+- All 5 tasks completed in a single commit.
+- 29 occurrences of `Depends(get_store)` / `Depends(get_llm_gateway)` across `routes.py`.
+- `LLMGateway.__init__` now accepts optional `store` parameter with backward-compatible fallback.
+- `dependencies.py` uses lazy singleton pattern to avoid circular imports.
+- `main.py` migrated to use `get_store()` / `get_llm_gateway()` calls.
