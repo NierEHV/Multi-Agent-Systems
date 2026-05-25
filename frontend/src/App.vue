@@ -3,17 +3,15 @@ import { computed, onMounted, provide } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import {
   BrainCircuit,
-  ChevronLeft,
   ChevronRight,
   GitBranch,
   LayoutDashboard,
-  Moon,
   Play,
   Settings2,
-  Sun,
   Users,
 } from "lucide-vue-next";
 
+import AppSidebar from "./components/AppSidebar.vue";
 import { I18N_KEY, createUiI18n } from "./i18n";
 import { useUiStore } from "./stores/ui";
 import { useAgentsStore } from "./stores/agents";
@@ -29,7 +27,7 @@ const ui = useUiStore();
 
 const i18n = createUiI18n();
 provide(I18N_KEY, i18n);
-const { locale, setLocale, t } = i18n;
+const { t } = i18n;
 
 const navItems = computed(() => [
   { id: "overview", label: t("nav.overview"), icon: LayoutDashboard, path: "/" },
@@ -84,60 +82,12 @@ onMounted(async () => {
       'sidebar-collapsed': ui.sidebarCollapsed,
     }"
   >
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-brand">
-        <BrainCircuit :size="22" />
-        <div>
-          <h1>{{ t("brand.name") }}</h1>
-          <p>{{ t("brand.subtitle") }}</p>
-        </div>
-      </div>
+    <AppSidebar
+      :nav-items="navItems"
+      :current-page-id="currentPageId"
+      @navigate="navigateTo"
+    />
 
-      <nav class="sidebar-nav">
-        <button
-          v-for="item in navItems"
-          :key="item.id"
-          class="sidebar-nav-item"
-          :class="{ active: currentPageId === item.id }"
-          @click="navigateTo(item.path)"
-        >
-          <component :is="item.icon" :size="20" />
-          <span>{{ item.label }}</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-footer">
-        <button class="theme-toggle" @click="ui.toggleTheme()">
-          <Sun v-if="ui.theme === 'dark'" :size="16" />
-          <Moon v-else :size="16" />
-          <span>{{ ui.theme === 'light' ? t('theme.dark') : t('theme.light') }}</span>
-        </button>
-        <div class="sidebar-footer-row">
-          <div class="lang-switch">
-            <button
-              class="lang-button"
-              :class="{ active: locale === 'zh-CN' }"
-              @click="setLocale('zh-CN')"
-            >
-              {{ t("lang.zh") }}
-            </button>
-            <button
-              class="lang-button"
-              :class="{ active: locale === 'en-US' }"
-              @click="setLocale('en-US')"
-            >
-              {{ t("lang.en") }}
-            </button>
-          </div>
-        </div>
-        <button class="sidebar-collapse-btn" @click="ui.toggleSidebar()" title="Collapse sidebar">
-          <ChevronLeft :size="16" />
-        </button>
-      </div>
-    </aside>
-
-    <!-- Sidebar expand button -->
     <button
       v-if="ui.sidebarCollapsed"
       class="sidebar-expand-btn"
@@ -147,7 +97,6 @@ onMounted(async () => {
       <ChevronRight :size="18" />
     </button>
 
-    <!-- Main Content -->
     <main class="main-content">
       <div v-if="ui.errorMessage" class="error-banner">
         {{ ui.errorMessage }}
