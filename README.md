@@ -7,17 +7,28 @@
 ## 项目结构
 
 ```
-Multi-Agent-Playground/
-├── backend/          # Python FastAPI 后端
-│   ├── app/         # 应用代码
-│   │   └── workflows/  # 基于Langgraph 5 种工作流实现
-│   ├── skills/      # 已安装的技能
-│   ├── .venv/       # Python 虚拟环境
+Multi-Agent-Systems/
+├── backend/                    # Python FastAPI 后端
+│   ├── app/
+│   │   ├── domain/             # 数据层 — 按实体拆分的仓库（agent / workflow / skill / mcp / conversation / settings）
+│   │   ├── core/               # 运行时引擎 — gateway / llm_ops / tool_builtin / tool_skill / tool_mcp / tool_retry / prompts
+│   │   ├── workflows/          # 5 种 LangGraph 工作流（registry + base 公用模块）
+│   │   ├── routes.py           # FastAPI 路由（通过 WorkflowRegistry 统一调度）
+│   │   ├── dependencies.py     # FastAPI Depends() 依赖注入
+│   │   ├── store.py            # 数据门面层（委托 domain/ 中各仓库）
+│   │   └── schemas.py          # Pydantic 模型
+│   ├── tests/                  # 207 个 pytest 测试（15 个测试文件）
+│   ├── skills/                 # 已安装的技能
 │   └── requirements.txt
-├── frontend/         # Vue 3 前端
+├── frontend/                   # Vue 3 前端
 │   └── src/
-├── desktop/         # Electron 桌面端打包
-└── .env             # 根目录配置文件（后端从这里读取配置）
+│       ├── router/             # Vue Router（7 条路由，hash 模式）
+│       ├── stores/             # Pinia 状态管理（7 个 store）
+│       ├── pages/              # 页面组件（含 RouterView）
+│       ├── components/         # 共享组件（AppSidebar 等）
+│       └── App.vue             # 根组件（i18n provide + RouterView）
+├── desktop/                    # Electron 桌面端打包
+└── .env                        # 根目录配置文件（后端从这里读取配置）
 ```
 
 ## 快速开始
@@ -74,8 +85,23 @@ npm run dev
 | `single_agent_chat` | 单智能体对话，可选最终合成器              |
 | `router_specialists` | 路由器选择最佳专家智能体                |
 | `planner_executor` | 规划器 → 验证器 → 分发器 → 执行器 → 合成器 |
-| `supervisor_dynamic` | 监督者动态分配任务                   |
-| `peer_handoff` | 智能体相互交接                     |
+| `supervisor_dynamic` | 监督者动态分配任务，多轮审查              |
+| `peer_handoff` | 智能体相互交接，含修复层和跳数追踪           |
+
+## 测试
+
+```bash
+cd backend
+source .venv/bin/activate
+python -m pytest tests/ -v
+```
+
+当前共 207 个测试，覆盖：
+- 数据仓库 CRUD（agent / workflow / skill / mcp / conversation / settings）
+- 工具链（builtin / skill / mcp / registry）
+- 文件系统沙箱与路径解析
+- LLM 操作（路由、规划、审查、fallback）
+- FastAPI 路由集成测试
 
 ## 桌面端打包
 
