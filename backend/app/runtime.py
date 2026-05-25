@@ -1052,6 +1052,29 @@ class LLMGateway:
         self._prepared_python_dirs = updated_python_dirs
         return result, tool_meta
 
+    def _execute_tool(
+        self,
+        function_name: str,
+        args: dict[str, Any],
+        tool_registry: dict[str, dict[str, Any]],
+    ) -> tuple[str, dict[str, Any]]:
+        tool = tool_registry.get(function_name)
+        if not tool:
+            message = f"Tool '{function_name}' is not registered."
+            return message, {
+                "ok": False,
+                "error": message,
+                "generated_files": [],
+                "output_dir": None,
+                "skill_id": None,
+                "skill_name": None,
+            }
+        if str(tool.get("tool_kind") or "skill") == "builtin":
+            return self._execute_builtin_tool(function_name, args, tool)
+        if str(tool.get("tool_kind") or "") == "mcp":
+            return self._execute_mcp_tool(function_name, args, tool)
+        return self._execute_local_skill_tool(function_name, args, tool_registry)
+
     def _fallback_agent_response(
         self,
         agent: AgentDefinition,
