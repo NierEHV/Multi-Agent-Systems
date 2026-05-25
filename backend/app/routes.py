@@ -40,11 +40,7 @@ from .settings_bridge import (
 )
 from .skillhub_client import skillhub_client
 from .store import SQLitePlaygroundStore
-from .workflows.planner_executor.workflow import build_planner_graph, run_planner_executor
-from .workflows.peer_handoff.workflow import build_peer_handoff_graph, run_peer_handoff
-from .workflows.router_specialists.workflow import build_router_graph, run_router_specialists
-from .workflows.single_agent_chat.workflow import build_single_agent_graph, run_single_agent_chat
-from .workflows.supervisor_dynamic.workflow import build_supervisor_graph, run_supervisor_dynamic
+from .workflows.registry import WorkflowRegistry
 
 
 router = APIRouter(prefix="/api")
@@ -436,18 +432,7 @@ def get_workflow_graph(
         raise HTTPException(status_code=404, detail="Workflow not found.")
 
     agents = _resolve_agents(store, workflow)
-    if workflow.type == "router_specialists":
-        return build_router_graph(workflow, agents)
-    if workflow.type == "planner_executor":
-        return build_planner_graph(workflow, agents)
-    if workflow.type == "supervisor_dynamic":
-        return build_supervisor_graph(workflow, agents)
-    if workflow.type == "single_agent_chat":
-        return build_single_agent_graph(workflow, agents)
-    if workflow.type == "peer_handoff":
-        return build_peer_handoff_graph(workflow, agents)
-
-    raise HTTPException(status_code=400, detail=f"Unsupported workflow type: {workflow.type}")
+    return WorkflowRegistry.build_graph(workflow.type, workflow, agents)
 
 
 def _dispatch_run(
@@ -462,17 +447,7 @@ def _dispatch_run(
         recent = store.get_recent_messages(conversation_id, limit=2)
         history = [{"role": msg.role, "content": msg.content} for msg in recent]
 
-    if workflow.type == "router_specialists":
-        return run_router_specialists(store, workflow, user_input, history=history, on_event=on_event)
-    if workflow.type == "planner_executor":
-        return run_planner_executor(store, workflow, user_input, history=history, on_event=on_event)
-    if workflow.type == "supervisor_dynamic":
-        return run_supervisor_dynamic(store, workflow, user_input, history=history, on_event=on_event)
-    if workflow.type == "single_agent_chat":
-        return run_single_agent_chat(store, workflow, user_input, history=history, on_event=on_event)
-    if workflow.type == "peer_handoff":
-        return run_peer_handoff(store, workflow, user_input, history=history, on_event=on_event)
-    raise HTTPException(status_code=400, detail=f"Unsupported workflow type: {workflow.type}")
+    return WorkflowRegistry.run(workflow.type, store, workflow, user_input, history=history, on_event=on_event)
 
 
 @router.post("/runs", response_model=WorkflowRunResponse)
