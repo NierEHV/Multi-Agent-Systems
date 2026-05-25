@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -22,7 +23,7 @@ from ...schemas import (
     WorkflowRunResponse,
 )
 from ...store import InMemoryPlaygroundStore
-from ..base import event
+from ..base import event, push as _push
 from ..base import (
     build_finalize_prompt,
     build_fallback_response,
@@ -832,10 +833,7 @@ def run_peer_handoff(
 
     worker_by_id = {worker.id: worker for worker in workers}
 
-    def push(trace: list[TraceEvent], item: TraceEvent) -> None:
-        trace.append(item)
-        if on_event is not None:
-            on_event(item)
+    push = partial(_push, on_event=on_event)
 
     trace: list[TraceEvent] = []
     latest_tool_outcome: dict[str, ToolOutcome] = {}
