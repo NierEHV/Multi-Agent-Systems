@@ -8,12 +8,9 @@ import {
   Server,
   Trash2,
 } from "lucide-vue-next";
+import { useMcpServersStore } from "../stores/mcpServers";
 
-const props = defineProps({
-  mcpServers: { type: Array, required: true },
-});
-
-const emit = defineEmits(["create-mcp", "update-mcp", "delete-mcp"]);
+const mcpStore = useMcpServersStore();
 
 const i18n = inject(I18N_KEY, null);
 const t = i18n?.t || ((key) => key);
@@ -85,7 +82,7 @@ function removeEnvVar(idx) {
   form.envVars.splice(idx, 1);
 }
 
-function handleSave() {
+async function handleSave() {
   if (!canSave() || isSavingMcp.value) return;
   isSavingMcp.value = true;
   const args = form.args
@@ -101,15 +98,15 @@ function handleSave() {
     config: { command: form.command.trim(), args, env },
   };
   if (editingId.value) {
-    emit("update-mcp", { id: editingId.value, data: payload });
+    await mcpStore.update({ id: editingId.value, data: payload });
   } else {
-    emit("create-mcp", payload);
+    await mcpStore.create(payload);
   }
   cancelForm();
 }
 
-function handleDelete(serverId) {
-  emit("delete-mcp", serverId);
+async function handleDelete(serverId) {
+  await mcpStore.remove(serverId);
   deleteConfirmId.value = "";
 }
 </script>
@@ -170,13 +167,13 @@ function handleDelete(serverId) {
       </article>
     </Transition>
 
-    <div v-if="!mcpServers.length && !isAdding" class="glass-panel empty-state">
+    <div v-if="!mcpStore.mcpServers.length && !isAdding" class="glass-panel empty-state">
       <p>{{ t("mcp.noServers") }}</p>
     </div>
 
-    <div v-if="mcpServers.length" class="card-grid" style="margin-top:4px">
+    <div v-if="mcpStore.mcpServers.length" class="card-grid" style="margin-top:4px">
       <article
-        v-for="(server, index) in mcpServers"
+        v-for="(server, index) in mcpStore.mcpServers"
         :key="server.id"
         class="glass-panel agent-card manager-agent-card"
       >

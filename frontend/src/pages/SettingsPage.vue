@@ -16,19 +16,10 @@ import {
   X,
 } from "lucide-vue-next";
 import { I18N_KEY } from "../i18n";
+import { useSettingsStore } from "../stores/settings";
 
-const props = defineProps({
-  settings: {
-    type: Object,
-    default: null,
-  },
-  saving: {
-    type: Boolean,
-    default: false,
-  },
-});
+const settingsStore = useSettingsStore();
 
-const emit = defineEmits(["save"]);
 const i18n = inject(I18N_KEY, null);
 const t = i18n?.t || ((key) => key);
 
@@ -91,7 +82,7 @@ function makeEnvVar() {
 }
 
 watch(
-  () => props.settings,
+  () => settingsStore.appSettings,
   (value) => {
     const profiles = Array.isArray(value?.model_profiles) ? value.model_profiles : [];
     form.model_profiles = profiles.length
@@ -151,7 +142,7 @@ function applyProviderPreset(profile, presetId) {
 }
 
 function removeProfile(profileId) {
-  if (props.saving) return;
+  if (settingsStore.savingSettings) return;
   if (form.model_profiles.length <= 1) return;
   form.model_profiles = form.model_profiles.filter((profile) => profile.id !== profileId);
   if (form.active_model_profile_id === profileId) {
@@ -174,7 +165,7 @@ function addEnvVar() {
 }
 
 function removeEnvVar(index) {
-  if (props.saving) return;
+  if (settingsStore.savingSettings) return;
   const removed = form.env_vars[index];
   form.env_vars = form.env_vars.filter((_, itemIndex) => itemIndex !== index);
   if (removed?.id === editingEnvId.value) {
@@ -202,18 +193,18 @@ function buildPayload() {
 }
 
 function submitModelProfiles() {
-  if (props.saving) return;
-  emit("save", buildPayload());
+  if (settingsStore.savingSettings) return;
+  settingsStore.save(buildPayload());
 }
 
 function submitEnvVars() {
-  if (props.saving) return;
-  emit("save", buildPayload());
+  if (settingsStore.savingSettings) return;
+  settingsStore.save(buildPayload());
 }
 
 function saveEnvVarOnEnter(event) {
   if (event.isComposing) return;
-  if (props.saving) return;
+  if (settingsStore.savingSettings) return;
   const envId = String(event?.target?.dataset?.envId || "").trim();
   if (envId) {
     submitEnvEntry(envId);
@@ -221,7 +212,7 @@ function saveEnvVarOnEnter(event) {
 }
 
 function activateAndSave(profileId) {
-  if (props.saving) return;
+  if (settingsStore.savingSettings) return;
   form.active_model_profile_id = profileId;
   submitModelProfiles();
 }
@@ -237,7 +228,7 @@ function cancelEnvEdit(envId) {
   if (entry.isDraft) {
     form.env_vars = form.env_vars.filter((item) => item.id !== envId);
   } else {
-    const savedEntries = Array.isArray(props.settings?.env_vars) ? props.settings.env_vars : [];
+    const savedEntries = Array.isArray(settingsStore.appSettings?.env_vars) ? settingsStore.appSettings.env_vars : [];
     const savedIndex = Number(String(envId).replace("env_saved_", ""));
     const savedEntry = savedEntries[savedIndex] || { key: "", value: "" };
     form.env_vars[index] = {
@@ -421,16 +412,16 @@ function envValuePreview(value) {
               <button
                 type="button"
                 class="primary-button"
-                :disabled="saving"
+                :disabled="settingsStore.savingSettings"
                 @click="submitModelProfiles"
               >
                 <Save :size="16" />
-                {{ saving ? t("settings.saving") : t("settings.saveProfile") }}
+                {{ settingsStore.savingSettings ? t("settings.saving") : t("settings.saveProfile") }}
               </button>
               <button
                 type="button"
                 class="ghost-button"
-                :disabled="saving"
+                :disabled="settingsStore.savingSettings"
                 @click="toggleEditProfile(profile.id)"
               >
                 {{ t("settings.closeEditor") }}
@@ -488,16 +479,16 @@ function envValuePreview(value) {
                 <button
                   type="button"
                   class="settings-env-save"
-                  :disabled="saving || !String(entry.key || '').trim()"
+                  :disabled="settingsStore.savingSettings || !String(entry.key || '').trim()"
                   @click="submitEnvEntry(entry.id)"
                 >
                   <Save :size="14" />
-                  {{ saving ? t("settings.saving") : t("settings.saveEnvVar") }}
+                  {{ settingsStore.savingSettings ? t("settings.saving") : t("settings.saveEnvVar") }}
                 </button>
                 <button
                   type="button"
                   class="ghost-button"
-                  :disabled="saving"
+                  :disabled="settingsStore.savingSettings"
                   @click="cancelEnvEdit(entry.id)"
                 >
                   <X :size="14" />
@@ -528,7 +519,7 @@ function envValuePreview(value) {
 
       <div class="settings-footnote">
         <strong>{{ t("settings.storageLabel") }}</strong>
-        <span>{{ props.settings?.env_path || "-" }}</span>
+        <span>{{ settingsStore.appSettings?.env_path || "-" }}</span>
       </div>
     </section>
   </section>

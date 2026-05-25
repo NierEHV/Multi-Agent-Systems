@@ -9,12 +9,9 @@ import {
   Trash2,
   Zap,
 } from "lucide-vue-next";
+import { useSkillsStore } from "../stores/skills";
 
-const props = defineProps({
-  skills: { type: Array, required: true },
-});
-
-const emit = defineEmits(["create-skill", "delete-skill"]);
+const skillsStore = useSkillsStore();
 
 const i18n = inject(I18N_KEY, null);
 const t = i18n?.t || ((key) => key);
@@ -56,14 +53,14 @@ function resetForm() {
   isAdding.value = false;
 }
 
-function handleCreate() {
+async function handleCreate() {
   if (!canCreate()) return;
-  emit("create-skill", { ...form });
+  await skillsStore.create({ ...form });
   resetForm();
 }
 
-function handleDelete(skillId) {
-  emit("delete-skill", skillId);
+async function handleDelete(skillId) {
+  await skillsStore.remove(skillId);
   deleteConfirmId.value = "";
 }
 </script>
@@ -112,13 +109,13 @@ function handleDelete(skillId) {
       </article>
     </Transition>
 
-    <div v-if="!skills.length && !isAdding" class="glass-panel empty-state">
+    <div v-if="!skillsStore.skills.length && !isAdding" class="glass-panel empty-state">
       <p>{{ t("skill.noSkills") }}</p>
     </div>
 
-    <div v-if="skills.length" class="card-grid" style="margin-top:4px">
+    <div v-if="skillsStore.skills.length" class="card-grid" style="margin-top:4px">
       <article
-        v-for="(skill, index) in skills"
+        v-for="(skill, index) in skillsStore.skills"
         :key="skill.id"
         class="glass-panel agent-card manager-agent-card"
       >

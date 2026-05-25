@@ -1,5 +1,7 @@
 import { createApp } from "vue";
+import { createPinia } from "pinia";
 import App from "./App.vue";
+import router from "./router";
 import "./style.css";
 
 // Initialize theme from localStorage
@@ -8,4 +10,7 @@ import "./style.css";
   document.documentElement.setAttribute("data-theme", saved);
 })();
 
-createApp(App).mount("#app");
+const app = createApp(App);
+app.use(createPinia());
+app.use(router);
+app.mount("#app");

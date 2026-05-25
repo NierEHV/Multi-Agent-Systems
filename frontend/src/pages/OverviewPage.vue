@@ -1,5 +1,6 @@
 <script setup>
 import { computed, inject } from "vue";
+import { useRouter } from "vue-router";
 import {
   Activity,
   ArrowRight,
@@ -10,34 +11,23 @@ import {
   Workflow as WorkflowIcon,
 } from "lucide-vue-next";
 import { I18N_KEY } from "../i18n";
+import { useAgentsStore } from "../stores/agents";
+import { useWorkflowsStore } from "../stores/workflows";
 
-const props = defineProps({
-  agents: {
-    type: Array,
-    required: true,
-  },
-  workflows: {
-    type: Array,
-    required: true,
-  },
-  templates: {
-    type: Array,
-    required: true,
-  },
-});
-
-defineEmits(["navigate"]);
+const router = useRouter();
+const agentsStore = useAgentsStore();
+const workflowsStore = useWorkflowsStore();
 
 const i18n = inject(I18N_KEY, null);
 const t = i18n?.t || ((key) => key);
 const workflowTypeLabel = i18n?.workflowTypeLabel || ((type) => type);
 
-const defaultWorkflow = computed(() => props.workflows[0] || null);
+const defaultWorkflow = computed(() => workflowsStore.workflows[0] || null);
 
 const defaultWorkflowAgents = computed(() => {
   if (!defaultWorkflow.value) return [];
   return defaultWorkflow.value.specialist_agent_ids
-    .map((id) => props.agents.find((agent) => agent.id === id))
+    .map((id) => agentsStore.agents.find((agent) => agent.id === id))
     .filter(Boolean);
 });
 
@@ -46,6 +36,11 @@ const steps = computed(() => [
   { id: "02", title: t("overview.step2Title"), detail: t("overview.step2Desc"), tab: "workflows" },
   { id: "03", title: t("overview.step3Title"), detail: t("overview.step3Desc"), tab: "playground" },
 ]);
+
+function navigate(tab) {
+  const map = { agents: "/agents", workflows: "/workflows", playground: "/playground" };
+  router.push(map[tab] || "/");
+}
 </script>
 
 <template>
@@ -63,24 +58,24 @@ const steps = computed(() => [
       </div>
 
       <div class="stat-stack">
-        <article class="glass-panel stat-tile">
+        <article class="glass-panel stat-tile" @click="router.push('/agents')" style="cursor:pointer">
           <div class="stat-icon stat-icon-blue">
             <Users :size="22" />
           </div>
           <div>
             <div class="stat-label">{{ t("overview.agents") }}</div>
-            <div class="stat-value">{{ props.agents.length }}</div>
+            <div class="stat-value">{{ agentsStore.agents.length }}</div>
           </div>
           <ChevronRight :size="18" class="stat-chevron" />
         </article>
 
-        <article class="glass-panel stat-tile">
+        <article class="glass-panel stat-tile" @click="router.push('/workflows')" style="cursor:pointer">
           <div class="stat-icon stat-icon-violet">
             <GitBranch :size="22" />
           </div>
           <div>
             <div class="stat-label">{{ t("overview.workflows") }}</div>
-            <div class="stat-value">{{ props.workflows.length }}</div>
+            <div class="stat-value">{{ workflowsStore.workflows.length }}</div>
           </div>
           <ChevronRight :size="18" class="stat-chevron" />
         </article>
@@ -91,7 +86,7 @@ const steps = computed(() => [
           </div>
           <div>
             <div class="stat-label">{{ t("overview.templates") }}</div>
-            <div class="stat-value">{{ props.templates.length }}</div>
+            <div class="stat-value">{{ workflowsStore.templates.length }}</div>
           </div>
           <ChevronRight :size="18" class="stat-chevron" />
         </article>
@@ -114,7 +109,7 @@ const steps = computed(() => [
           v-for="step in steps"
           :key="step.id"
           class="step-card"
-          @click="$emit('navigate', step.tab)"
+          @click="navigate(step.tab)"
         >
           <div class="step-line">
             <span class="step-index">{{ step.id }}</span>
@@ -138,7 +133,7 @@ const steps = computed(() => [
           </h3>
           <p>This setup is loaded first in Run.</p>
         </div>
-        <button class="text-button" @click="$emit('navigate', 'playground')">
+        <button class="text-button" @click="router.push('/playground')">
           Go to Run
           <ArrowRight :size="14" />
         </button>

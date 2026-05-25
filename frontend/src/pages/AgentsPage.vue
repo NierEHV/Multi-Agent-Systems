@@ -1,28 +1,32 @@
 <script setup>
+import { useRouter } from "vue-router";
 import AgentManager from "../components/AgentManager.vue";
+import { useAgentsStore } from "../stores/agents";
+import { useSkillsStore } from "../stores/skills";
+import { useMcpServersStore } from "../stores/mcpServers";
+import { useSettingsStore } from "../stores/settings";
 
-defineProps({
-  agents: { type: Array, required: true },
-  skills: { type: Array, required: true },
-  mcpServers: { type: Array, default: () => [] },
-  skillSyncStatus: { type: String, default: "" },
-  modelProfiles: { type: Array, default: () => [] },
-});
+const router = useRouter();
+const agentsStore = useAgentsStore();
+const skillsStore = useSkillsStore();
+const mcpStore = useMcpServersStore();
+const settingsStore = useSettingsStore();
 
-defineEmits(["create", "update", "delete", "quick-chat", "refresh-agents"]);
+function onQuickChat(agent) {
+  agentsStore.quickChat(agent, router);
+}
 </script>
 
 <template>
   <AgentManager
-    :agents="agents"
-    :skills="skills"
-    :mcp-servers="mcpServers"
-    :skill-sync-status="skillSyncStatus"
-    :model-profiles="modelProfiles"
-    @create="$emit('create', $event)"
-    @update="$emit('update', $event)"
-    @delete="$emit('delete', $event)"
-    @quick-chat="$emit('quick-chat', $event)"
-    @refresh-agents="$emit('refresh-agents')"
+    :agents="agentsStore.agents"
+    :skills="skillsStore.skills"
+    :mcp-servers="mcpStore.mcpServers"
+    :model-profiles="settingsStore.appSettings?.model_profiles || []"
+    @create="agentsStore.create($event)"
+    @update="agentsStore.update($event)"
+    @delete="agentsStore.remove($event)"
+    @quick-chat="onQuickChat"
+    @refresh-agents="agentsStore.load()"
   />
 </template>
