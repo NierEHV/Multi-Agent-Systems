@@ -5,10 +5,10 @@ import queue
 import threading
 from collections.abc import Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from .runtime import llm_gateway
+from .dependencies import get_llm_gateway, get_store
 from .schemas import (
     AgentDefinition,
     AgentDefinitionCreate,
@@ -39,7 +39,7 @@ from .settings_bridge import (
     settings,
 )
 from .skillhub_client import skillhub_client
-from .store import store
+from .store import SQLitePlaygroundStore
 from .workflows.planner_executor.workflow import build_planner_graph, run_planner_executor
 from .workflows.peer_handoff.workflow import build_peer_handoff_graph, run_peer_handoff
 from .workflows.router_specialists.workflow import build_router_graph, run_router_specialists
@@ -56,7 +56,7 @@ def health() -> dict[str, str]:
 
 
 @router.get("/settings", response_model=AppSettings)
-def get_app_settings() -> AppSettings:
+def get_app_settings(store: SQLitePlaygroundStore = Depends(get_store)) -> AppSettings:
     structured = normalize_structured_settings(store.get_app_settings_payload())
     return AppSettings(
         model_profiles=structured["model_profiles"],  # type: ignore[arg-type]
@@ -67,7 +67,11 @@ def get_app_settings() -> AppSettings:
 
 
 @router.put("/settings", response_model=AppSettings)
-def update_app_settings(payload: AppSettings) -> AppSettings:
+def update_app_settings(
+    payload: AppSettings,
+    store: SQLitePlaygroundStore = Depends(get_store),
+    llm_gateway=Depends(get_llm_gateway),
+) -> AppSettings:
     previous = store.get_app_settings_payload()
     current = normalize_structured_settings(payload.model_dump())
     store.save_app_settings_payload(current)
@@ -83,12 +87,15 @@ def update_app_settings(payload: AppSettings) -> AppSettings:
 
 
 @router.get("/workflow-templates")
-def list_workflow_templates():
+def list_workflow_templates(store: SQLitePlaygroundStore = Depends(get_store)):
     return store.get_templates()
 
 
 @router.get("/skills", response_model=list[SkillDefinition])
-def list_skills() -> list[SkillDefinition]:
+def list_skills(
+    store: SQLitePlaygroundStore = Depends(get_store),
+    llm_gateway=Depends(get_llm_gateway),
+) -> list[SkillDefinition]:
     skills = store.list_skills()
     for skill in skills:
         skill.runtime_preflight = llm_gateway.build_skill_preflight(skill)
@@ -96,12 +103,18 @@ def list_skills() -> list[SkillDefinition]:
 
 
 @router.post("/skills", response_model=SkillDefinition)
-def create_skill(payload: SkillDefinitionCreate) -> SkillDefinition:
+def create_skill(
+    payload: SkillDefinitionCreate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> SkillDefinition:
     return store.create_skill(payload)
 
 
 @router.post("/skills/{skill_id}/install", response_model=SkillInstallResponse)
-def install_skill(skill_id: str) -> SkillInstallResponse:
+def install_skill(
+    skill_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> SkillInstallResponse:
     skill = store.get_skill(skill_id)
     if skill is None:
         raise HTTPException(status_code=404, detail="Skill not found.")
@@ -163,7 +176,10 @@ def install_skill(skill_id: str) -> SkillInstallResponse:
 
 
 @router.post("/skills/sync", response_model=SkillSyncResponse)
-def sync_skills(payload: SkillSyncRequest) -> SkillSyncResponse:
+def sync_skills(
+    payload: SkillSyncRequest,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> SkillSyncResponse:
     if payload.provider != "skillhub":
         raise HTTPException(status_code=400, detail=f"Unsupported provider: {payload.provider}")
 
@@ -201,7 +217,10 @@ def sync_skills(payload: SkillSyncRequest) -> SkillSyncResponse:
 
 
 @router.delete("/skills/{skill_id}")
-def delete_skill(skill_id: str) -> dict[str, bool]:
+def delete_skill(
+    skill_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> dict[str, bool]:
     skill = store.get_skill(skill_id)
     if skill is None:
         raise HTTPException(status_code=404, detail="Skill not found.")
@@ -219,34 +238,41 @@ def delete_skill(skill_id: str) -> dict[str, bool]:
     return {"deleted": deleted}
 
 
-def _validate_skill_ids(skill_ids: list[str]) -> None:
+def _validate_skill_ids(store: SQLitePlaygroundStore, skill_ids: list[str]) -> None:
     missing_ids = [skill_id for skill_id in skill_ids if store.get_skill(skill_id) is None]
     if missing_ids:
         raise HTTPException(status_code=400, detail=f"These skill IDs do not exist: {missing_ids}")
 
 
-def _validate_mcp_server_ids(mcp_server_ids: list[str]) -> None:
+def _validate_mcp_server_ids(store: SQLitePlaygroundStore, mcp_server_ids: list[str]) -> None:
     missing_ids = [sid for sid in mcp_server_ids if store.get_mcp_server(sid) is None]
     if missing_ids:
         raise HTTPException(status_code=400, detail=f"These MCP server IDs do not exist: {missing_ids}")
 
 
 @router.get("/agents", response_model=list[AgentDefinition])
-def list_agents() -> list[AgentDefinition]:
+def list_agents(store: SQLitePlaygroundStore = Depends(get_store)) -> list[AgentDefinition]:
     return store.list_agents()
 
 
 @router.post("/agents", response_model=AgentDefinition)
-def create_agent(payload: AgentDefinitionCreate) -> AgentDefinition:
-    _validate_skill_ids(payload.skill_ids)
-    _validate_mcp_server_ids(payload.mcp_server_ids)
+def create_agent(
+    payload: AgentDefinitionCreate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> AgentDefinition:
+    _validate_skill_ids(store, payload.skill_ids)
+    _validate_mcp_server_ids(store, payload.mcp_server_ids)
     return store.create_agent(payload)
 
 
 @router.put("/agents/{agent_id}", response_model=AgentDefinition)
-def update_agent(agent_id: str, payload: AgentDefinitionUpdate) -> AgentDefinition:
-    _validate_skill_ids(payload.skill_ids)
-    _validate_mcp_server_ids(payload.mcp_server_ids)
+def update_agent(
+    agent_id: str,
+    payload: AgentDefinitionUpdate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> AgentDefinition:
+    _validate_skill_ids(store, payload.skill_ids)
+    _validate_mcp_server_ids(store, payload.mcp_server_ids)
     updated = store.update_agent(agent_id, payload)
     if updated is None:
         raise HTTPException(status_code=404, detail="Agent not found.")
@@ -254,7 +280,10 @@ def update_agent(agent_id: str, payload: AgentDefinitionUpdate) -> AgentDefiniti
 
 
 @router.delete("/agents/{agent_id}")
-def delete_agent(agent_id: str) -> dict[str, bool]:
+def delete_agent(
+    agent_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> dict[str, bool]:
     agent = store.get_agent(agent_id)
     if agent is None:
         raise HTTPException(status_code=404, detail="Agent not found.")
@@ -272,11 +301,11 @@ def delete_agent(agent_id: str) -> dict[str, bool]:
 
 
 @router.get("/workflows", response_model=list[WorkflowDefinition])
-def list_workflows() -> list[WorkflowDefinition]:
+def list_workflows(store: SQLitePlaygroundStore = Depends(get_store)) -> list[WorkflowDefinition]:
     return store.list_workflows()
 
 
-def _required_agent_count(workflow_type: str) -> int:
+def _required_agent_count(store: SQLitePlaygroundStore, workflow_type: str) -> int:
     for template in store.get_templates():
         if template.type == workflow_type:
             return template.required_agent_count
@@ -284,12 +313,15 @@ def _required_agent_count(workflow_type: str) -> int:
 
 
 @router.post("/workflows", response_model=WorkflowDefinition)
-def create_workflow(payload: WorkflowDefinitionCreate) -> WorkflowDefinition:
+def create_workflow(
+    payload: WorkflowDefinitionCreate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> WorkflowDefinition:
     missing_ids = [agent_id for agent_id in payload.specialist_agent_ids if store.get_agent(agent_id) is None]
     if missing_ids:
         raise HTTPException(status_code=400, detail=f"These agent IDs do not exist: {missing_ids}")
 
-    required_count = _required_agent_count(payload.type)
+    required_count = _required_agent_count(store, payload.type)
     if len(payload.specialist_agent_ids) < required_count:
         raise HTTPException(
             status_code=400,
@@ -302,12 +334,16 @@ def create_workflow(payload: WorkflowDefinitionCreate) -> WorkflowDefinition:
 
 
 @router.put("/workflows/{workflow_id}", response_model=WorkflowDefinition)
-def update_workflow(workflow_id: str, payload: WorkflowDefinitionUpdate) -> WorkflowDefinition:
+def update_workflow(
+    workflow_id: str,
+    payload: WorkflowDefinitionUpdate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> WorkflowDefinition:
     missing_ids = [agent_id for agent_id in payload.specialist_agent_ids if store.get_agent(agent_id) is None]
     if missing_ids:
         raise HTTPException(status_code=400, detail=f"These agent IDs do not exist: {missing_ids}")
 
-    required_count = _required_agent_count(payload.type)
+    required_count = _required_agent_count(store, payload.type)
     if len(payload.specialist_agent_ids) < required_count:
         raise HTTPException(
             status_code=400,
@@ -324,7 +360,10 @@ def update_workflow(workflow_id: str, payload: WorkflowDefinitionUpdate) -> Work
 
 
 @router.delete("/workflows/{workflow_id}")
-def delete_workflow(workflow_id: str) -> dict[str, bool]:
+def delete_workflow(
+    workflow_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> dict[str, bool]:
     workflow = store.get_workflow(workflow_id)
     if workflow is None:
         raise HTTPException(status_code=404, detail="Workflow not found.")
@@ -336,17 +375,24 @@ def delete_workflow(workflow_id: str) -> dict[str, bool]:
 
 
 @router.get("/mcp-servers", response_model=list[MCPServerDefinition])
-def list_mcp_servers() -> list[MCPServerDefinition]:
+def list_mcp_servers(store: SQLitePlaygroundStore = Depends(get_store)) -> list[MCPServerDefinition]:
     return store.list_mcp_servers()
 
 
 @router.post("/mcp-servers", response_model=MCPServerDefinition)
-def create_mcp_server(payload: MCPServerCreate) -> MCPServerDefinition:
+def create_mcp_server(
+    payload: MCPServerCreate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> MCPServerDefinition:
     return store.create_mcp_server(payload)
 
 
 @router.put("/mcp-servers/{server_id}", response_model=MCPServerDefinition)
-def update_mcp_server(server_id: str, payload: MCPServerUpdate) -> MCPServerDefinition:
+def update_mcp_server(
+    server_id: str,
+    payload: MCPServerUpdate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> MCPServerDefinition:
     updated = store.update_mcp_server(server_id, payload)
     if updated is None:
         raise HTTPException(status_code=404, detail="MCP server not found.")
@@ -354,7 +400,10 @@ def update_mcp_server(server_id: str, payload: MCPServerUpdate) -> MCPServerDefi
 
 
 @router.delete("/mcp-servers/{server_id}")
-def delete_mcp_server(server_id: str) -> dict[str, bool]:
+def delete_mcp_server(
+    server_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> dict[str, bool]:
     server = store.get_mcp_server(server_id)
     if server is None:
         raise HTTPException(status_code=404, detail="MCP server not found.")
@@ -372,18 +421,21 @@ def delete_mcp_server(server_id: str) -> dict[str, bool]:
     return {"deleted": deleted}
 
 
-def _resolve_agents(workflow: WorkflowDefinition) -> list[AgentDefinition]:
+def _resolve_agents(store: SQLitePlaygroundStore, workflow: WorkflowDefinition) -> list[AgentDefinition]:
     agents = [store.get_agent(agent_id) for agent_id in workflow.specialist_agent_ids]
     return [agent for agent in agents if agent is not None]
 
 
 @router.get("/workflows/{workflow_id}/graph", response_model=WorkflowGraph)
-def get_workflow_graph(workflow_id: str) -> WorkflowGraph:
+def get_workflow_graph(
+    workflow_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> WorkflowGraph:
     workflow = store.get_workflow(workflow_id)
     if workflow is None:
         raise HTTPException(status_code=404, detail="Workflow not found.")
 
-    agents = _resolve_agents(workflow)
+    agents = _resolve_agents(store, workflow)
     if workflow.type == "router_specialists":
         return build_router_graph(workflow, agents)
     if workflow.type == "planner_executor":
@@ -399,6 +451,7 @@ def get_workflow_graph(workflow_id: str) -> WorkflowGraph:
 
 
 def _dispatch_run(
+    store: SQLitePlaygroundStore,
     workflow: WorkflowDefinition,
     user_input: str,
     conversation_id: str | None = None,
@@ -423,7 +476,10 @@ def _dispatch_run(
 
 
 @router.post("/runs", response_model=WorkflowRunResponse)
-def run_workflow(payload: WorkflowRunRequest) -> WorkflowRunResponse:
+def run_workflow(
+    payload: WorkflowRunRequest,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> WorkflowRunResponse:
     workflow = store.get_workflow(payload.workflow_id)
     if workflow is None:
         raise HTTPException(status_code=404, detail="Workflow not found.")
@@ -435,7 +491,7 @@ def run_workflow(payload: WorkflowRunRequest) -> WorkflowRunResponse:
         )
         conversation_id = conversation.id
 
-    result = _dispatch_run(workflow, payload.user_input, conversation_id=conversation_id)
+    result = _dispatch_run(store, workflow, payload.user_input, conversation_id=conversation_id)
 
     store.create_message(
         conversation_id=conversation_id,
@@ -458,7 +514,10 @@ def run_workflow(payload: WorkflowRunRequest) -> WorkflowRunResponse:
 
 
 @router.post("/runs/stream")
-def run_workflow_stream(payload: WorkflowRunRequest) -> StreamingResponse:
+def run_workflow_stream(
+    payload: WorkflowRunRequest,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> StreamingResponse:
     workflow = store.get_workflow(payload.workflow_id)
     if workflow is None:
         raise HTTPException(status_code=404, detail="Workflow not found.")
@@ -477,7 +536,7 @@ def run_workflow_stream(payload: WorkflowRunRequest) -> StreamingResponse:
 
     def worker() -> None:
         try:
-            result = _dispatch_run(workflow, payload.user_input, conversation_id=conversation_id, on_event=on_trace)
+            result = _dispatch_run(store, workflow, payload.user_input, conversation_id=conversation_id, on_event=on_trace)
 
             store.create_message(
                 conversation_id=conversation_id,
@@ -526,12 +585,18 @@ def run_workflow_stream(payload: WorkflowRunRequest) -> StreamingResponse:
 # ============ Conversation API ============
 
 @router.get("/conversations", response_model=list[Conversation])
-def list_conversations(workflow_id: str | None = None) -> list[Conversation]:
+def list_conversations(
+    workflow_id: str | None = None,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> list[Conversation]:
     return store.list_conversations(workflow_id=workflow_id)
 
 
 @router.post("/conversations", response_model=Conversation)
-def create_conversation(payload: ConversationCreate) -> Conversation:
+def create_conversation(
+    payload: ConversationCreate,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> Conversation:
     workflow = store.get_workflow(payload.workflow_id)
     if workflow is None:
         raise HTTPException(status_code=404, detail="Workflow not found.")
@@ -539,7 +604,10 @@ def create_conversation(payload: ConversationCreate) -> Conversation:
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetail)
-def get_conversation(conversation_id: str) -> ConversationDetail:
+def get_conversation(
+    conversation_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> ConversationDetail:
     conversation = store.get_conversation_with_messages(conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
@@ -547,7 +615,10 @@ def get_conversation(conversation_id: str) -> ConversationDetail:
 
 
 @router.delete("/conversations/{conversation_id}")
-def delete_conversation(conversation_id: str) -> dict[str, bool]:
+def delete_conversation(
+    conversation_id: str,
+    store: SQLitePlaygroundStore = Depends(get_store),
+) -> dict[str, bool]:
     deleted = store.delete_conversation(conversation_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found.")

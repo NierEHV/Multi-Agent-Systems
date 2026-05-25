@@ -22,7 +22,7 @@ from openai import OpenAI
 from .mcp_client import MCPStdioClient
 from .schemas import AgentDefinition
 from .settings_bridge import settings
-from .store import store
+
 
 ToolTraceHook = Callable[[dict[str, Any]], None]
 
@@ -142,7 +142,13 @@ class LLMGateway:
         "生成",
         "内容",
     }
-    def __init__(self) -> None:
+    def __init__(self, store=None) -> None:
+        if store is not None:
+            self._store = store
+        else:
+            from .store import store as _store
+
+            self._store = _store
         self._prepared_node_dirs: set[str] = set()
         self._prepared_python_dirs: set[str] = set()
         self._tool_env_cache: dict[str, list[str]] = {}
@@ -176,7 +182,7 @@ class LLMGateway:
         """
         profile_id = getattr(agent, "model_profile_id", None)
         if profile_id:
-            stored = store.get_app_settings_payload()
+            stored = self._store.get_app_settings_payload()
             profiles = stored.get("model_profiles", []) if isinstance(stored, dict) else []
             for profile in profiles:
                 if isinstance(profile, dict) and profile.get("id") == profile_id:
@@ -344,14 +350,14 @@ class LLMGateway:
         response_contract: str = "freeform",
     ) -> str:
         system_prompt = self._compose_system_prompt(agent)
-        enabled_skills = store.get_skills_by_ids(agent.skill_ids)
+        enabled_skills = self._store.get_skills_by_ids(agent.skill_ids)
         executable_tools = self._get_executable_skills(enabled_skills)
 
         # Start MCP clients
         mcp_clients: list[MCPStdioClient] = []
         mcp_server_ids = list(agent.mcp_server_ids or [])
         if mcp_server_ids:
-            mcp_servers = store.get_mcp_servers_by_ids(mcp_server_ids)
+            mcp_servers = self._store.get_mcp_servers_by_ids(mcp_server_ids)
             for mcp_server in mcp_servers:
                 try:
                     client = MCPStdioClient(
@@ -481,7 +487,7 @@ class LLMGateway:
         return selected.id, "当前处于无 API Key 的演示模式，使用关键词路由。"
 
     def _compose_system_prompt(self, agent: AgentDefinition) -> str:
-        skills = store.get_skills_by_ids(agent.skill_ids)
+        skills = self._store.get_skills_by_ids(agent.skill_ids)
         builtins = [
             str(item).strip()
             for item in (getattr(agent, "builtin_capabilities", None) or [])
