@@ -5,6 +5,7 @@ import sqlite3
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -107,6 +108,24 @@ def _connect(db_path: str) -> sqlite3.Connection:
     return conn
 
 
+# ---------------------------------------------------------------------------
+# In-memory SQLite fixture (new — per the design spec)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def memory_db():
+    """In-memory SQLite database with full schema — no disk I/O."""
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    _init_schema(conn)
+    yield conn
+    conn.close()
+
+
+# ---------------------------------------------------------------------------
+# On-disk SQLite fixture
+# ---------------------------------------------------------------------------
+
 @pytest.fixture(scope="session")
 def db_path():
     """Provide a path to a temporary on-disk SQLite database with full schema."""
@@ -122,6 +141,46 @@ def db_path():
     yield path
     tmpdir.cleanup()
 
+
+# ---------------------------------------------------------------------------
+# Mock LLM fixtures (new — per the design spec)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def mock_openai_client():
+    """Return a MagicMock that mimics an OpenAI client."""
+    client = MagicMock()
+    mock_completion = MagicMock()
+    mock_choice = MagicMock()
+    mock_message = MagicMock()
+    mock_message.content = "This is a mock response from the LLM."
+    mock_choice.message = mock_message
+    mock_completion.choices = [mock_choice]
+    client.chat.completions.create.return_value = mock_completion
+    return client
+
+
+@pytest.fixture
+def mock_llm_response():
+    """Factory fixture that returns a function to create custom mock responses."""
+
+    def _make(content: str):
+        client = MagicMock()
+        mock_completion = MagicMock()
+        mock_choice = MagicMock()
+        mock_message = MagicMock()
+        mock_message.content = content
+        mock_choice.message = mock_message
+        mock_completion.choices = [mock_choice]
+        client.chat.completions.create.return_value = mock_completion
+        return client
+
+    return _make
+
+
+# ---------------------------------------------------------------------------
+# Repo fixtures
+# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def agent_repo(db_path):
@@ -159,6 +218,10 @@ def conversation_repo(db_path):
 def settings_repo(db_path):
     return SettingsRepo(Path(db_path))
 
+
+# ---------------------------------------------------------------------------
+# Seeded data fixtures
+# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def seeded_agent(agent_repo):
