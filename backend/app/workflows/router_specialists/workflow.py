@@ -19,7 +19,7 @@ from ...schemas import (
 from ...store import InMemoryPlaygroundStore
 from ..base import event, push as _push
 from ..langgraph_adapter import workflow_graph_from_compiled
-from .prompts import (
+from ..base import (
     build_router_prompt,
     build_finalize_prompt,
     build_fallback_response,

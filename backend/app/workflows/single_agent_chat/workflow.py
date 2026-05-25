@@ -18,7 +18,7 @@ from ...schemas import (
 from ...store import InMemoryPlaygroundStore
 from ..base import event
 from ..langgraph_adapter import workflow_graph_from_compiled
-from .prompts import build_finalize_prompt, build_fallback_response
+from ..base import build_finalize_prompt, build_fallback_response
 
 
 AGENT_NODE = "single_agent"

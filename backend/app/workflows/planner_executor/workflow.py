@@ -18,15 +18,86 @@ from ...schemas import (
 from ...store import InMemoryPlaygroundStore
 from ..base import event
 from ..langgraph_adapter import workflow_graph_from_compiled
-from .prompts import (
-    build_plan_tasks_prompt,
+from ..base import (
     build_router_prompt,
     build_finalize_prompt,
     build_fallback_response,
-    fallback_plan_tasks,
     fallback_route_keyword,
-    should_force_multi,
 )
+
+# ---------------------------------------------------------------------------
+# Planner / task-splitting helpers (merged from .prompts)
+# ---------------------------------------------------------------------------
+
+PLAN_TASKS_PROMPT = """You are a planning module.
+Decompose the user request into at most {max_tasks} executable tasks.
+{multi_hint}
+{agent_catalog}
+Return ONLY a JSON array of strings.
+User request: {user_input}"""
+
+
+def build_plan_tasks_prompt(
+    user_input: str,
+    max_tasks: int = 4,
+    force_multi: bool = False,
+    agents: list[AgentDefinition] | None = None,
+) -> str:
+    multi_hint = (
+        "Prefer at least 2 tasks when the request includes multiple intents."
+        if force_multi
+        else "Use the minimum number of tasks needed."
+    )
+    agent_catalog = ""
+    if agents:
+        catalog_lines = "\n".join(
+            f"- name={agent.name}; description={agent.description}"
+            for agent in agents
+        )
+        agent_catalog = (
+            "Available specialists:\n"
+            f"{catalog_lines}\n"
+            "Plan tasks so they map clearly onto the available specialists.\n"
+            "When the request reasonably spans product/design/engineering, reflect that in the task split.\n"
+            "Prefer task wording that makes the best specialist obvious.\n"
+        )
+    return PLAN_TASKS_PROMPT.format(
+        user_input=user_input,
+        max_tasks=max_tasks,
+        multi_hint=multi_hint,
+        agent_catalog=agent_catalog,
+    )
+
+
+MULTI_HINT_KEYWORDS = (
+    " and ",
+    " also ",
+    " then ",
+    "同时",
+    "另外",
+    "并且",
+    "然后",
+    "接着",
+    "最后",
+)
+
+
+def should_force_multi(user_input: str) -> bool:
+    return any(kw in user_input for kw in MULTI_HINT_KEYWORDS)
+
+
+def fallback_plan_tasks(user_input: str, max_tasks: int = 4) -> list[str]:
+    separators = ["，", "。", ";", "\n"]
+    tasks = [user_input]
+    for sep in separators:
+        new_tasks = []
+        for task in tasks:
+            new_tasks.extend(task.split(sep))
+        if len(new_tasks) > len(tasks):
+            tasks = new_tasks
+            break
+    tasks = [t.strip() for t in tasks if t.strip()]
+    return tasks[:max_tasks]
 
 
 PLANNER_NODE = "planner_core"

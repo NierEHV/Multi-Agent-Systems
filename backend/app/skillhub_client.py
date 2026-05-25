@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 from .settings_bridge import settings
 
 
-@dataclass(slots=True)
+@dataclass
 class MarketplaceSkill:
     source_skill_id: str
     name: str

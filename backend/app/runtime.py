@@ -11,9 +11,9 @@ import time
 import shlex
 import hashlib
 import platform
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Dict
 from urllib.request import urlopen
 
 from dotenv import dotenv_values
@@ -26,7 +26,7 @@ from .core.tool_registry import dispatch_tool
 from .settings_bridge import settings
 
 
-ToolTraceHook = Callable[[dict[str, Any]], None]
+ToolTraceHook = Callable[[Dict[str, Any]], None]
 
 
 class LLMGateway:

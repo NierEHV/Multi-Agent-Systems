@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from typing import Any, Callable, Dict, List, Optional
 
 from ..schemas import WorkflowDefinition, WorkflowGraph, WorkflowRunResponse
 from ..store import InMemoryPlaygroundStore
 
 
-WorkflowGraphBuilder = Callable[[WorkflowDefinition, list[Any]], WorkflowGraph]
+WorkflowGraphBuilder = Callable[[WorkflowDefinition, List[Any]], WorkflowGraph]
 WorkflowRunner = Callable[
-    [InMemoryPlaygroundStore, WorkflowDefinition, str, list[dict[str, str]] | None, Callable | None],
+    [InMemoryPlaygroundStore, WorkflowDefinition, str, Optional[List[Dict[str, str]]], Optional[Callable[..., None]]],
     WorkflowRunResponse,
 ]
 

@@ -19,14 +19,87 @@ from ...schemas import (
 from ...store import InMemoryPlaygroundStore
 from ..base import event
 from ..langgraph_adapter import workflow_graph_from_compiled
-from .prompts import (
+from ..base import (
     build_router_prompt,
-    build_supervisor_review_prompt,
     build_finalize_prompt,
     build_fallback_response,
     fallback_route_keyword,
-    fallback_supervisor_review_decision,
 )
+
+# ---------------------------------------------------------------------------
+# Supervisor review helpers (merged from .prompts)
+# ---------------------------------------------------------------------------
+
+SUPERVISOR_REVIEW_PROMPT = """You are a supervisor loop controller.
+Given the original user request and worker reports, decide whether to continue delegation.
+Respond with JSON only in this shape:
+{{"continue": true/false, "next_focus_task": "<string>", "reason": "<string>"}}
+Rules:
+- If current output is sufficient and coherent, set continue=false.
+- If key requirements are missing, set continue=true and provide the next focus task.
+- Current cycle: {cycle}, max cycles: {max_cycles}.
+
+User request:
+{user_input}
+
+Recent reports:
+{report_block}"""
+
+
+def build_supervisor_review_prompt(
+    user_input: str,
+    reports: list[str],
+    cycle: int,
+    max_cycles: int,
+) -> str:
+    recent_reports = reports[-3:] if reports else []
+    report_block = "\n\n".join(recent_reports) if recent_reports else "(no reports yet)"
+    return SUPERVISOR_REVIEW_PROMPT.format(
+        user_input=user_input,
+        report_block=report_block,
+        cycle=cycle,
+        max_cycles=max_cycles,
+    )
+
+
+SUPERVISOR_FALLBACK_KEYWORDS_UNRESOLVED = (
+    "todo",
+    "unknown",
+    "risk",
+    "assumption",
+    "待补充",
+    "未知",
+    "风险",
+    "假设",
+)
+
+SUPERVISOR_FALLBACK_KEYWORDS_COMPLETE = (
+    "final",
+    "complete",
+    "done",
+    "conclusion",
+    "最终",
+    "结论",
+    "已完成",
+)
+
+
+def fallback_supervisor_review_decision(
+    user_input: str,
+    reports: list[str],
+    cycle: int,
+    max_cycles: int,
+) -> tuple[bool, str, str]:
+    if cycle >= max_cycles:
+        return False, "", "Reached max cycle limit."
+    if not reports:
+        return True, "Start with the first task.", "No reports yet."
+    latest = reports[-1].lower()
+    if any(token in latest for token in SUPERVISOR_FALLBACK_KEYWORDS_UNRESOLVED):
+        return True, "针对未解决项继续补充可执行细节。", "Fallback: latest report indicates unresolved items."
+    if any(token in latest for token in SUPERVISOR_FALLBACK_KEYWORDS_COMPLETE):
+        return False, "", "Fallback: latest report appears complete."
+    return False, "", "Fallback: no strong signal to continue."
 
 
 INTAKE_NODE = "supervisor_intake"
