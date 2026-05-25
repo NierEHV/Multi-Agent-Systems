@@ -68,9 +68,10 @@ export const useWorkflowsStore = defineStore("workflows", () => {
     selectedGraph.value = await fetchWorkflowGraph(workflowId);
   }
 
-  function selectWorkflow(workflowId) {
+  async function selectWorkflow(workflowId) {
     selectedWorkflowId.value = workflowId;
     setStoredSelectedWorkflowId(workflowId);
+    await loadGraph(workflowId);
   }
 
   async function create(payload) {

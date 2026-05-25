@@ -9,6 +9,7 @@ import {
   Play,
   Settings2,
   Users,
+  Workflow,
 } from "lucide-vue-next";
 
 import AppSidebar from "./components/AppSidebar.vue";
@@ -34,7 +35,8 @@ const navItems = computed(() => [
   { id: "skills", label: t("nav.skills"), icon: BrainCircuit, path: "/skills" },
   { id: "mcpServices", label: t("nav.mcpServices"), icon: Settings2, path: "/mcp-services" },
   { id: "agents", label: t("nav.agents"), icon: Users, path: "/agents" },
-  { id: "workflows", label: t("nav.workflows"), icon: GitBranch, path: "/workflows" },
+  { id: "patterns", label: t("nav.patterns"), icon: GitBranch, path: "/patterns" },
+  { id: "workflows", label: t("nav.workflows"), icon: Workflow, path: "/workflows" },
   { id: "playground", label: t("nav.playground"), icon: Play, path: "/playground" },
   { id: "settings", label: t("nav.settings"), icon: Settings2, path: "/settings" },
 ]);

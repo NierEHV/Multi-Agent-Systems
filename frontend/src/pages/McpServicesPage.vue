@@ -156,7 +156,7 @@ async function handleDelete(serverId) {
             <div class="inline-actions" style="margin-top:8px">
               <button class="accent-button accent-button-violet" :disabled="!canSave() || isSavingMcp" @click="handleSave">
                 <span v-if="isSavingMcp" class="loading-spinner" style="width:14px;height:14px;border-width:2px" />
-                {{ isSavingMcp ? "Saving..." : t("mcp.save") }}
+                {{ isSavingMcp ? t("mcp.saving") : t("mcp.save") }}
               </button>
               <button class="ghost-button" @click="cancelForm">
                 {{ t("mcp.cancel") }}
@@ -186,7 +186,7 @@ async function handleDelete(serverId) {
               <button
                 class="icon-button"
                 type="button"
-                title="Edit"
+                :title="t('mcp.edit')"
                 @click.stop="openEdit(server)"
               >
                 <Pencil :size="18" />
@@ -194,7 +194,7 @@ async function handleDelete(serverId) {
               <button
                 class="icon-button"
                 type="button"
-                title="Delete"
+                :title="t('mcp.delete')"
                 @click.stop="deleteConfirmId = server.id"
               >
                 <Trash2 :size="18" />

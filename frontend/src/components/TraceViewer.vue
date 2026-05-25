@@ -23,21 +23,25 @@ const traceMode = ref("simple");
 const hiddenSimpleTypes = new Set(["node_entered", "node_exited"]);
 const hiddenSimpleTitles = new Set();
 
-const nodeLabelMap = {
-  start: "System Entry",
-  end: "End Session",
-  router: "Router",
-  finalize: "Output Engine",
-  planner_core: "Planner Core",
-  planner_validator: "Plan Validator",
-  task_dispatcher: "Task Dispatcher",
-  synthesizer: "Synthesizer",
-  supervisor_intake: "Supervisor Intake",
-  delegation_policy: "Delegation Policy",
-  supervisor_review: "Supervisor Review",
-  first_owner_router: "First Owner Router",
-  peer_pool: "Peer Pool",
-};
+function nodeLabelMap(nodeId) {
+  const map = {
+    start: "trace.systemEntry",
+    end: "trace.endSession",
+    router: "trace.router",
+    finalize: "trace.outputEngine",
+    planner_core: "trace.plannerCore",
+    planner_validator: "trace.planValidator",
+    task_dispatcher: "trace.taskDispatcher",
+    synthesizer: "trace.synthesizer",
+    supervisor_intake: "trace.supervisorIntake",
+    delegation_policy: "trace.delegationPolicy",
+    supervisor_review: "trace.supervisorReview",
+    first_owner_router: "trace.firstOwnerRouter",
+    peer_pool: "trace.peerPool",
+  };
+  const key = map[nodeId];
+  return key ? t(key) : null;
+}
 
 function sourceTrace() {
   return Array.isArray(props.trace) ? props.trace : [];
@@ -78,9 +82,10 @@ function humanizeToken(value) {
 
 function nodeLabel(nodeId) {
   const normalized = String(nodeId || "").trim();
-  if (!normalized) return "System";
-  if (nodeLabelMap[normalized]) return nodeLabelMap[normalized];
-  if (isAgentNodeId(normalized)) return humanizeToken(normalized) || "Agent";
+  if (!normalized) return t("trace.system");
+  const mapped = nodeLabelMap(normalized);
+  if (mapped) return mapped;
+  if (isAgentNodeId(normalized)) return humanizeToken(normalized) || t("trace.agent");
   return humanizeToken(normalized);
 }
 
@@ -110,7 +115,7 @@ function extractAgentLabel(startEvent, children) {
   }
 
   const nodeId = String(startEvent?.payload?.node_id || "").trim();
-  return nodeLabel(nodeId) || "Agent";
+  return nodeLabel(nodeId) || t("trace.agent");
 }
 
 function filesystemVerification(event) {
@@ -127,29 +132,29 @@ function filesystemVerification(event) {
     if (toolName === "fs_make_directory") {
       return {
         tone: "verified",
-        label: "Verified Directory",
-        detail: generatedFiles[0] ? `Confirmed via tool: ${generatedFiles[0]}` : "Directory creation was confirmed by the tool.",
+        label: t("trace.verifiedDirectory"),
+        detail: generatedFiles[0] ? t("trace.confirmedViaTool", { path: generatedFiles[0] }) : t("trace.directoryCreationConfirmed"),
       };
     }
     if (toolName === "fs_write_file" || toolName === "fs_append_file") {
       return {
         tone: "verified",
-        label: "Verified File Write",
-        detail: generatedFiles[0] ? `Confirmed via tool: ${generatedFiles[0]}` : "File write was confirmed by the tool.",
+        label: t("trace.verifiedFileWrite"),
+        detail: generatedFiles[0] ? t("trace.confirmedViaTool", { path: generatedFiles[0] }) : t("trace.fileWriteConfirmed"),
       };
     }
     if (toolName === "fs_move_path") {
       return {
         tone: "verified",
-        label: "Verified Move",
-        detail: preview || "Move/rename was confirmed by the tool.",
+        label: t("trace.verifiedMove"),
+        detail: preview || t("trace.moveConfirmed"),
       };
     }
     if (toolName === "fs_delete_path") {
       return {
         tone: "verified",
-        label: "Verified Delete",
-        detail: preview || "Deletion was confirmed by the tool.",
+        label: t("trace.verifiedDelete"),
+        detail: preview || t("trace.deletionConfirmed"),
       };
     }
   }
@@ -158,28 +163,28 @@ function filesystemVerification(event) {
     if (toolName === "fs_make_directory") {
       return {
         tone: "verified",
-        label: "Verified Directory",
+        label: t("trace.verifiedDirectory"),
         detail: preview,
       };
     }
     if (toolName === "fs_write_file" || toolName === "fs_append_file") {
       return {
         tone: "verified",
-        label: "Verified File Write",
+        label: t("trace.verifiedFileWrite"),
         detail: preview,
       };
     }
     if (toolName === "fs_read_file") {
       return {
         tone: "evidence",
-        label: "Verified Read",
+        label: t("trace.verifiedRead"),
         detail: preview,
       };
     }
     if (toolName === "fs_list_directory" || toolName === "fs_list_roots" || toolName === "fs_search_paths") {
       return {
         tone: "evidence",
-        label: "Verified Listing",
+        label: t("trace.verifiedListing"),
         detail: preview,
       };
     }
@@ -188,7 +193,7 @@ function filesystemVerification(event) {
   if ((title === "Tool Failed" || title === "Tool Unavailable") && toolName.startsWith("fs_")) {
     return {
       tone: "warning",
-      label: "Filesystem Tool Failed",
+      label: t("trace.fsToolFailed"),
       detail: String(event?.detail || "").trim(),
     };
   }
@@ -220,10 +225,10 @@ function eventStatus(event) {
   const detail = String(event?.detail || "");
   const payload = event?.payload || {};
 
-  if (title === "Tool Finished" || payload?.ok === true) return { label: "ok", tone: "ok" };
-  if (title === "Tool Failed" || title === "Tool Unavailable" || payload?.ok === false) return { label: "issue", tone: "issue" };
-  if (detail.includes("completed") || detail.includes("complete") || detail.includes("finished")) return { label: "done", tone: "done" };
-  if (title === "Tool Started") return { label: "running", tone: "running" };
+  if (title === "Tool Finished" || payload?.ok === true) return { label: t("trace.statusOk"), tone: "ok" };
+  if (title === "Tool Failed" || title === "Tool Unavailable" || payload?.ok === false) return { label: t("trace.statusIssue"), tone: "issue" };
+  if (detail.includes("completed") || detail.includes("complete") || detail.includes("finished")) return { label: t("trace.statusDone"), tone: "done" };
+  if (title === "Tool Started") return { label: t("trace.statusRunning"), tone: "running" };
   return null;
 }
 
@@ -246,9 +251,9 @@ function eventAction(event) {
   const nodeId = String(payload?.node_id || "").trim();
 
   if (title) return title;
-  if (type === "node_entered") return `Entered ${nodeLabel(nodeId)}`;
-  if (type === "node_exited") return `Exited ${nodeLabel(nodeId)}`;
-  return type || "Trace Event";
+  if (type === "node_entered") return t("trace.entered", { node: nodeLabel(nodeId) });
+  if (type === "node_exited") return t("trace.exited", { node: nodeLabel(nodeId) });
+  return type || t("trace.traceEvent");
 }
 
 function actorMetaFromEvent(event) {
@@ -260,7 +265,7 @@ function actorMetaFromEvent(event) {
     return {
       key: `agent:${payload.agent_name}`,
       label: String(payload.agent_name).trim(),
-      subtitle: "Agent Trace Card",
+      subtitle: t("trace.agentTraceCard"),
       kind: "agent",
     };
   }
@@ -268,22 +273,22 @@ function actorMetaFromEvent(event) {
   if (nodeId) {
     const label = nodeLabel(nodeId);
     if (nodeId === "router" || nodeId.includes("router")) {
-      return { key: `routing:${nodeId}`, label, subtitle: "Routing Trace Card", kind: "logic" };
+      return { key: `routing:${nodeId}`, label, subtitle: t("trace.routingTraceCard"), kind: "logic" };
     }
     if (nodeId === "finalize" || nodeId === "synthesizer") {
-      return { key: `finalize:${nodeId}`, label, subtitle: "Final Response Card", kind: "finalize" };
+      return { key: `finalize:${nodeId}`, label, subtitle: t("trace.finalResponseCard"), kind: "finalize" };
     }
     if (nodeId === "start" || nodeId === "end") {
-      return { key: `system:${nodeId}`, label, subtitle: "System Trace Card", kind: "system" };
+      return { key: `system:${nodeId}`, label, subtitle: t("trace.systemTraceCard"), kind: "system" };
     }
-    return { key: `node:${nodeId}`, label, subtitle: "Workflow Trace Card", kind: stage === "tool" ? "tool" : "logic" };
+    return { key: `node:${nodeId}`, label, subtitle: t("trace.workflowTraceCard"), kind: stage === "tool" ? "tool" : "logic" };
   }
 
   if (stage === "tool") {
-    return { key: "tool-runtime", label: "Tool Runtime", subtitle: "Tool Trace Card", kind: "tool" };
+    return { key: "tool-runtime", label: t("trace.toolRuntime"), subtitle: t("trace.toolTraceCard"), kind: "tool" };
   }
 
-  return { key: "system-runtime", label: "System Entry", subtitle: "System Trace Card", kind: "system" };
+  return { key: "system-runtime", label: t("trace.systemEntry"), subtitle: t("trace.systemTraceCard"), kind: "system" };
 }
 
 function stepFromEvent(event, idPrefix) {
@@ -373,15 +378,15 @@ const groupedTrace = computed(() => {
       actor = {
         key: `agent:${item.nodeId}:${item.agentLabel}`,
         label: item.agentLabel,
-        subtitle: "Agent Trace Card",
+        subtitle: t("trace.agentTraceCard"),
         kind: "agent",
       };
       steps = [
         stepFromEvent(
           {
             ...item.event,
-            title: item.event?.title || "Agent Started",
-            detail: item.event?.detail || `${item.agentLabel} entered ${item.nodeLabel}.`,
+            title: item.event?.title || t("trace.agentStarted"),
+            detail: item.event?.detail || t("trace.enteredNode", { agent: item.agentLabel, node: item.nodeLabel }),
           },
           `${item.nodeId}-start`,
         ),
@@ -393,7 +398,7 @@ const groupedTrace = computed(() => {
           stepFromEvent(
             {
               ...item.endEvent,
-              title: item.endEvent?.title || "Agent Completed",
+              title: item.endEvent?.title || t("trace.agentCompleted"),
             },
             `${item.nodeId}-end`,
           ),
@@ -455,6 +460,19 @@ function formatTime(isoString) {
   }
 }
 
+function stageLabel(stage) {
+  const map = {
+    tool: "trace.stageTool",
+    routing: "trace.stageRouting",
+    finalize: "trace.stageFinalize",
+    node: "trace.stageNode",
+    event: "trace.stageEvent",
+    system: "trace.system",
+  };
+  const key = map[stage];
+  return key ? t(key) : stage;
+}
+
 function actorIcon(kind) {
   if (kind === "agent") return Bot;
   if (kind === "logic") return BrainCircuit;
@@ -478,7 +496,7 @@ watch(
     <header class="run-panel-header">
       <h3 class="run-panel-title">
         <Terminal :size="18" class="text-slate-400" />
-        Trace
+        {{ t("trace.title") }}
       </h3>
       <div class="trace-toolbar">
         <div class="trace-mode-switch" role="tablist" aria-label="Trace mode">
@@ -522,7 +540,7 @@ watch(
                   <p class="trace-group-subtitle">{{ group.subtitle }}</p>
                 </div>
               </div>
-              <span class="chip trace-group-count">{{ group.steps.length }} Steps</span>
+              <span class="chip trace-group-count">{{ t("trace.steps", { count: group.steps.length }) }}</span>
             </div>
 
             <div class="trace-group-flow">
@@ -548,8 +566,8 @@ watch(
                   </div>
 
                   <div class="trace-flow-meta">
-                    <span v-if="step.target" class="trace-flow-target">Target: {{ step.target }}</span>
-                    <span class="trace-flow-stage">{{ step.stage }}</span>
+                    <span v-if="step.target" class="trace-flow-target">{{ t("trace.target") }} {{ step.target }}</span>
+                    <span class="trace-flow-stage">{{ stageLabel(step.stage) }}</span>
                   </div>
 
                   <p v-if="step.detail" class="trace-flow-detail">{{ step.detail }}</p>
@@ -598,7 +616,7 @@ watch(
                   <span class="trace-detail-subtitle">{{ actorMetaFromEvent(item.event).label }}</span>
                 </div>
                 <span class="trace-head-right">
-                  <span class="chip">{{ eventStage(item.event) }}</span>
+                  <span class="chip">{{ stageLabel(eventStage(item.event)) }}</span>
                   <span v-if="eventTarget(item.event)" class="chip chip-blue">{{ eventTarget(item.event) }}</span>
                   <span v-if="isCollapsible(item.event)" class="trace-expand-indicator">
                     {{ isExpanded(item.event, item.index) ? "v" : ">" }}

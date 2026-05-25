@@ -128,7 +128,7 @@ async function handleDelete(skillId) {
               <button
                 class="icon-button"
                 type="button"
-                title="Delete Skill"
+                :title="t('skill.delete')"
                 @click.stop="deleteConfirmId = skill.id"
               >
                 <Trash2 :size="18" />

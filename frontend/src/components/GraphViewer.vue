@@ -472,9 +472,9 @@ onBeforeUnmount(() => {
     <header class="run-panel-header">
       <h3 class="run-panel-title">
         <Network :size="18" class="text-blue-500" />
-        Workflow Graph
+        {{ t("graph.title") }}
       </h3>
-      <span class="panel-tag">Visual</span>
+      <span class="panel-tag">{{ t("graph.visual") }}</span>
     </header>
 
     <div ref="canvasRef" class="graph-canvas-wrap">
@@ -534,9 +534,9 @@ onBeforeUnmount(() => {
           <template v-if="node.kind === 'group'">
             <div class="graph-group-head">
               <strong>{{ node.label }}</strong>
-              <span class="panel-tag">Peer Mesh</span>
+              <span class="panel-tag">{{ t("graph.peerMesh") }}</span>
             </div>
-            <div class="graph-group-copy">Specialists coordinate here. Actual handoff edges appear during runtime.</div>
+            <div class="graph-group-copy">{{ t("graph.peerMeshDesc") }}</div>
           </template>
           <template v-else>
             <div

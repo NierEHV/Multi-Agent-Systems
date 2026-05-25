@@ -59,11 +59,16 @@ const isSavingEdit = ref(false);
 const isSavingStore = ref(false);
 const skillDropdownOpen = ref(false);
 const mcpDropdownOpen = ref(false);
+const addSkillDropdownOpen = ref(false);
+const addMcpDropdownOpen = ref(false);
 
 const addForm = reactive({
   name: "",
   role: "",
   details: "",
+  skill_ids: [],
+  builtin_capabilities: [],
+  mcp_server_ids: [],
 });
 
 const editingAgent = ref(null);
@@ -100,18 +105,34 @@ const mcpServerMap = computed(() => {
 });
 
 const skillDropdownLabel = computed(() => {
-  if (!editingAgent.value) return "None";
+  if (!editingAgent.value) return t("agent.none");
   const ids = editingAgent.value.skill_ids || [];
-  if (!ids.length) return "None selected";
+  if (!ids.length) return t("agent.noneSelected");
   const names = ids.map((id) => skillMap.value.get(id)?.name || id).filter(Boolean);
   if (names.length <= 2) return names.join(", ");
   return `${names.length} skills selected`;
 });
 
 const mcpDropdownLabel = computed(() => {
-  if (!editingAgent.value) return "None";
+  if (!editingAgent.value) return t("agent.none");
   const ids = editingAgent.value.mcp_server_ids || [];
-  if (!ids.length) return "None selected";
+  if (!ids.length) return t("agent.noneSelected");
+  const names = ids.map((id) => mcpServerMap.value.get(id)?.name || id).filter(Boolean);
+  if (names.length <= 2) return names.join(", ");
+  return `${names.length} MCP servers selected`;
+});
+
+const addSkillDropdownLabel = computed(() => {
+  const ids = addForm.skill_ids || [];
+  if (!ids.length) return t("agent.noneSelected");
+  const names = ids.map((id) => skillMap.value.get(id)?.name || id).filter(Boolean);
+  if (names.length <= 2) return names.join(", ");
+  return `${names.length} skills selected`;
+});
+
+const addMcpDropdownLabel = computed(() => {
+  const ids = addForm.mcp_server_ids || [];
+  if (!ids.length) return t("agent.noneSelected");
   const names = ids.map((id) => mcpServerMap.value.get(id)?.name || id).filter(Boolean);
   if (names.length <= 2) return names.join(", ");
   return `${names.length} MCP servers selected`;
@@ -130,12 +151,12 @@ const decoratedAgents = computed(() =>
         const skill = skillMap.value.get(skillId);
         return {
           id: skillId,
-          name: skill?.name || "Unknown Skill",
+          name: skill?.name || t("agent.unknownSkill"),
           icon: skill?.icon || Zap,
         };
       })
       .filter((item) => item.name);
-    const builtinCapabilities = builtinCapabilityOptions.filter((option) =>
+    const builtinCapabilities = builtinCapabilityOptions.value.filter((option) =>
       (agent.builtin_capabilities || []).includes(option.id),
     );
     const boundMcpServers = (agent.mcp_server_ids || [])
@@ -143,7 +164,7 @@ const decoratedAgents = computed(() =>
         const server = mcpServerMap.value.get(serverId);
         return {
           id: serverId,
-          name: server?.name || "Unknown MCP",
+          name: server?.name || t("agent.unknownMcp"),
           icon: Server,
         };
       })
@@ -175,21 +196,21 @@ const storeAgent = computed(
   () => props.agents.find((agent) => agent.id === storeAgentId.value) || null,
 );
 
-const builtinCapabilityOptions = [
+const builtinCapabilityOptions = computed(() => [
   {
     id: "filesystem",
-    label: "File Operations",
-    description: "Allow searching, listing, reading, writing, creating directories, moving, and deleting local paths.",
+    label: t("agent.fileOperations"),
+    description: t("agent.fileOperationsDesc"),
     icon: PencilLine,
   },
-];
+]);
 
 function resolveRoleLabel(name, description) {
   const normalized = String(name || "").trim().toLowerCase();
   const nameMap = {
-    "architecture coach": "System Architect",
-    "documentation writer": "Technical Writer",
-    "learning coach": "Education Specialist",
+    "architecture coach": t("agent.systemArchitect"),
+    "documentation writer": t("agent.technicalWriter"),
+    "learning coach": t("agent.educationSpecialist"),
   };
   if (nameMap[normalized]) return nameMap[normalized];
 
@@ -202,7 +223,7 @@ function resolveRoleLabel(name, description) {
   };
 
   const raw = String(description || "").trim();
-  if (!raw) return "Specialist";
+  if (!raw) return t("agent.specialist");
   if (raw.length <= 18) return raw;
   const head = raw.split(/[,.，。；;]/)[0].trim();
   if (head) return shorten(head);
@@ -234,17 +255,17 @@ function getSkillPreflight(skill) {
 
 function getSkillRuntimeLabel(skill) {
   const runtime = getSkillPreflight(skill);
-  if (!runtime) return "Runtime Unknown";
+  if (!runtime) return t("agent.runtimeUnknown");
   const status = String(runtime.status || "");
-  if (status === "ready") return "Runtime Ready";
-  if (status === "prompt_only") return "Prompt Only";
-  if (status === "missing_environment") return "Missing Env";
-  if (status === "missing_shell_dependencies") return "Missing Deps";
-  if (status === "missing_launcher") return "Missing Launcher";
-  if (status === "missing_command_target") return "Missing Script";
-  if (status === "invalid_local_path") return "Invalid Path";
-  if (status === "invalid_tool") return "Invalid Tool";
-  return "Runtime Blocked";
+  if (status === "ready") return t("agent.runtimeReady");
+  if (status === "prompt_only") return t("agent.promptOnly");
+  if (status === "missing_environment") return t("agent.missingEnv");
+  if (status === "missing_shell_dependencies") return t("agent.missingDeps");
+  if (status === "missing_launcher") return t("agent.missingLauncher");
+  if (status === "missing_command_target") return t("agent.missingScript");
+  if (status === "invalid_local_path") return t("agent.invalidPath");
+  if (status === "invalid_tool") return t("agent.invalidTool");
+  return t("agent.runtimeBlocked");
 }
 
 function getSkillRuntimeClass(skill) {
@@ -265,7 +286,7 @@ function getSkillRuntimeDetail(skill) {
     ? runtime.missing_shell_dependencies
     : [];
   if (missingDeps.length) {
-    return `Dependencies: ${missingDeps.join(", ")}`;
+    return `Deps: ${missingDeps.join(", ")}`;
   }
   const missingEnv = Array.isArray(runtime.missing_env_vars) ? runtime.missing_env_vars : [];
   if (missingEnv.length) {
@@ -289,6 +310,10 @@ function resetCreateForm() {
   addForm.name = "";
   addForm.role = "";
   addForm.details = "";
+  addForm.skill_ids = [];
+  addForm.builtin_capabilities = [];
+  addForm.mcp_server_ids = [];
+  closeAddDropdowns();
 }
 
 function beginCreate() {
@@ -356,6 +381,41 @@ function toggleEditingMcpServer(serverId) {
   editingAgent.value.mcp_server_ids = [...current];
 }
 
+function toggleAddSkill(skillId) {
+  const current = new Set(addForm.skill_ids || []);
+  if (current.has(skillId)) {
+    current.delete(skillId);
+  } else {
+    current.add(skillId);
+  }
+  addForm.skill_ids = [...current];
+}
+
+function toggleAddBuiltinCapability(capabilityId) {
+  const current = new Set(addForm.builtin_capabilities || []);
+  if (current.has(capabilityId)) {
+    current.delete(capabilityId);
+  } else {
+    current.add(capabilityId);
+  }
+  addForm.builtin_capabilities = [...current];
+}
+
+function toggleAddMcpServer(serverId) {
+  const current = new Set(addForm.mcp_server_ids || []);
+  if (current.has(serverId)) {
+    current.delete(serverId);
+  } else {
+    current.add(serverId);
+  }
+  addForm.mcp_server_ids = [...current];
+}
+
+function closeAddDropdowns() {
+  addSkillDropdownOpen.value = false;
+  addMcpDropdownOpen.value = false;
+}
+
 function openSkillStore(agentId) {
   storeAgentId.value = agentId;
   isStoreOpen.value = true;
@@ -379,8 +439,9 @@ async function submitCreate() {
       name: addForm.name,
       description: addForm.role,
       system_prompt: addForm.details,
-      skill_ids: [],
-      builtin_capabilities: [],
+      skill_ids: [...addForm.skill_ids],
+      builtin_capabilities: [...addForm.builtin_capabilities],
+      mcp_server_ids: [...addForm.mcp_server_ids],
     });
     emit("refresh-agents");
     resetCreateForm();
@@ -466,7 +527,7 @@ function resolveModelProfileName(profileId) {
   <section class="page-stack agents-page">
     <div class="manager-topbar">
       <div>
-        <h2>Agents</h2>
+        <h2>{{ t("nav.agents") }}</h2>
         <p>{{ t("page.agentsDesc") }}</p>
       </div>
       <button class="primary-button" @click="beginCreate">
@@ -477,8 +538,8 @@ function resolveModelProfileName(profileId) {
 
     <div class="agent-grid">
       <article v-if="isAdding" class="glass-panel add-card add-card-blue manager-add-card">
-        <div class="page-stack compact-gap">
-          <h4>Create Agent</h4>
+        <div class="page-stack compact-gap" @click="closeAddDropdowns">
+          <h4>{{ t("agent.createTitle") }}</h4>
           <input
             v-model="addForm.name"
             :placeholder="t('agent.name')"
@@ -492,13 +553,84 @@ function resolveModelProfileName(profileId) {
             rows="5"
             :placeholder="t('agent.prompt')"
           />
+          <div class="agent-modal-field">
+            <label>{{ t("agent.skills") }}</label>
+            <div class="multi-select-wrapper">
+              <button type="button" class="multi-select-trigger" @click.stop="addSkillDropdownOpen = !addSkillDropdownOpen; addMcpDropdownOpen = false">
+                <span class="multi-select-label">{{ addSkillDropdownLabel }}</span>
+                <ChevronDown :size="14" class="multi-select-chevron" :class="{ open: addSkillDropdownOpen }" />
+              </button>
+              <div v-if="addSkillDropdownOpen" class="multi-select-panel" @click.stop>
+                <div v-if="props.skills.length === 0" class="multi-select-empty">{{ t("agent.noSkillsAvailable") }}</div>
+                <label
+                  v-for="skill in props.skills"
+                  :key="skill.id"
+                  class="multi-select-option"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(addForm.skill_ids || []).includes(skill.id)"
+                    @change="toggleAddSkill(skill.id)"
+                  />
+                  <component :is="resolveSkillIcon(skill)" :size="14" />
+                  <span>{{ skill.name }}</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="agent-modal-field">
+            <label>{{ t("agent.builtinCapabilities") }}</label>
+            <div class="agent-modal-capability-list">
+              <button
+                v-for="capability in builtinCapabilityOptions"
+                :key="capability.id"
+                type="button"
+                class="agent-modal-capability-item"
+                :class="{ active: addForm.builtin_capabilities.includes(capability.id) }"
+                @click="toggleAddBuiltinCapability(capability.id)"
+              >
+                <div class="agent-modal-capability-main">
+                  <component :is="capability.icon" :size="16" />
+                  <div>
+                    <strong>{{ capability.label }}</strong>
+                    <p>{{ capability.description }}</p>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+          <div class="agent-modal-field">
+            <label>{{ t("agent.mcpServers") }}</label>
+            <div class="multi-select-wrapper">
+              <button type="button" class="multi-select-trigger" @click.stop="addMcpDropdownOpen = !addMcpDropdownOpen; addSkillDropdownOpen = false">
+                <span class="multi-select-label">{{ addMcpDropdownLabel }}</span>
+                <ChevronDown :size="14" class="multi-select-chevron" :class="{ open: addMcpDropdownOpen }" />
+              </button>
+              <div v-if="addMcpDropdownOpen" class="multi-select-panel" @click.stop>
+                <div v-if="props.mcpServers.length === 0" class="multi-select-empty">{{ t("agent.noMcpServersAvailable") }}</div>
+                <label
+                  v-for="server in props.mcpServers"
+                  :key="server.id"
+                  class="multi-select-option"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(addForm.mcp_server_ids || []).includes(server.id)"
+                    @change="toggleAddMcpServer(server.id)"
+                  />
+                  <Server :size="14" />
+                  <span>{{ server.name }}</span>
+                </label>
+              </div>
+            </div>
+          </div>
           <div v-if="agentCreateError" class="error-banner" style="margin:0">
             {{ agentCreateError }}
           </div>
           <div class="inline-actions">
             <button class="accent-button accent-button-blue" :disabled="!canCreate() || isCreating" @click="submitCreate">
               <span v-if="isCreating" class="loading-spinner" style="width:14px;height:14px;border-width:2px" />
-              {{ isCreating ? "Creating..." : t("agent.save") }}
+              {{ isCreating ? t("agent.creating") : t("agent.save") }}
             </button>
             <button class="ghost-button" :disabled="isCreating" @click="resetCreateForm">
               {{ t("agent.cancel") }}
@@ -521,7 +653,7 @@ function resolveModelProfileName(profileId) {
               <button
                 class="icon-button icon-button-store"
                 type="button"
-                title="Install Skills"
+                :title="t('agent.installSkills')"
                 @click.stop="openSkillStore(agent.id)"
               >
                 <ShoppingBag :size="18" />
@@ -529,7 +661,7 @@ function resolveModelProfileName(profileId) {
               <button
                 class="icon-button icon-button-chat"
                 type="button"
-                title="Chat with Agent"
+                :title="t('agent.chatWithAgent')"
                 @click.stop="startQuickChat(agent)"
               >
                 <MessageCircle :size="18" />
@@ -537,7 +669,7 @@ function resolveModelProfileName(profileId) {
             <button
               class="icon-button"
               type="button"
-              title="Edit Agent"
+              :title="t('agent.editTitle')"
               @click.stop="beginEdit(agent)"
             >
               <Settings2 :size="18" />
@@ -545,7 +677,7 @@ function resolveModelProfileName(profileId) {
             <button
               class="icon-button"
               type="button"
-              title="Delete Agent"
+              :title="t('agent.delete')"
               @click.stop="removeAgent(agent.id)"
             >
               <Trash2 :size="18" />
@@ -573,7 +705,7 @@ function resolveModelProfileName(profileId) {
             <div class="agent-installed-skills agent-meta-group">
               <p class="agent-installed-skills-title agent-section-title-skills">
                 <Zap :size="10" />
-                <span>Installed Skills</span>
+                <span>{{ t("agent.installSkills") }}</span>
               </p>
               <div v-if="agent.boundSkills.length" class="agent-installed-skill-list">
                 <div
@@ -590,13 +722,13 @@ function resolveModelProfileName(profileId) {
                   v-if="agent.hiddenSkillCount > 0"
                   class="agent-installed-skill agent-installed-skill-more agent-more-skill"
                 >
-                  +{{ agent.hiddenSkillCount }} more
+                  {{ t("agent.more", { count: agent.hiddenSkillCount }) }}
                 </div>
                 <div
                   v-if="agent.hiddenSkillCount > 0"
                   class="agent-meta-popover"
                 >
-                  <p class="agent-meta-popover-title">All Skills</p>
+                  <p class="agent-meta-popover-title">{{ t("agent.allSkills") }}</p>
                   <div class="agent-meta-popover-list">
                     <div
                       v-for="skill in agent.allBoundSkills"
@@ -611,13 +743,13 @@ function resolveModelProfileName(profileId) {
                   </div>
                 </div>
               </div>
-              <div v-else class="agent-empty-meta">No skills installed</div>
+              <div v-else class="agent-empty-meta">{{ t("agent.noSkillsInstalled") }}</div>
             </div>
 
             <div class="agent-installed-skills agent-meta-group">
               <p class="agent-installed-skills-title agent-section-title-capabilities">
                 <FolderOpen :size="10" />
-                <span>Built-in Capabilities</span>
+                <span>{{ t("agent.builtinCapabilities") }}</span>
               </p>
               <div v-if="agent.builtinCapabilities.length" class="agent-installed-skill-list">
                 <div
@@ -634,13 +766,13 @@ function resolveModelProfileName(profileId) {
                   v-if="agent.hiddenCapabilityCount > 0"
                   class="agent-installed-skill agent-installed-skill-more capability-pill agent-more-capability"
                 >
-                  +{{ agent.hiddenCapabilityCount }} more
+                  {{ t("agent.more", { count: agent.hiddenCapabilityCount }) }}
                 </div>
                 <div
                   v-if="agent.hiddenCapabilityCount > 0"
                   class="agent-meta-popover"
                 >
-                  <p class="agent-meta-popover-title">All Capabilities</p>
+                  <p class="agent-meta-popover-title">{{ t("agent.allCapabilities") }}</p>
                   <div class="agent-meta-popover-list">
                     <div
                       v-for="capability in agent.allBuiltinCapabilities"
@@ -655,13 +787,13 @@ function resolveModelProfileName(profileId) {
                   </div>
                 </div>
               </div>
-              <div v-else class="agent-empty-meta">No capabilities enabled</div>
+              <div v-else class="agent-empty-meta">{{ t("agent.noCapabilitiesEnabled") }}</div>
             </div>
 
             <div class="agent-installed-skills agent-meta-group">
               <p class="agent-installed-skills-title agent-section-title-capabilities">
                 <Server :size="10" />
-                <span>MCP Servers</span>
+                <span>{{ t("agent.mcpServers") }}</span>
               </p>
               <div v-if="agent.boundMcpServers.length" class="agent-installed-skill-list">
                 <div
@@ -675,7 +807,7 @@ function resolveModelProfileName(profileId) {
                   <span>{{ server.name }}</span>
                 </div>
               </div>
-              <div v-else class="agent-empty-meta">No MCP servers bound</div>
+              <div v-else class="agent-empty-meta">{{ t("agent.noMcpServersBound") }}</div>
             </div>
           </div>
         </div>
@@ -685,33 +817,33 @@ function resolveModelProfileName(profileId) {
     <div v-if="editingAgent" class="agent-modal-overlay" @click="closeEdit">
       <section class="agent-modal-panel" @click.stop>
         <header class="agent-modal-header">
-          <h3>Edit Agent</h3>
+          <h3>{{ t("agent.editTitle") }}</h3>
           <button type="button" class="agent-modal-close" @click="closeEdit">
             <X :size="20" />
           </button>
         </header>
         <div class="agent-modal-body" @click="closeDropdowns">
           <div class="agent-modal-field">
-            <label>Name</label>
+            <label>{{ t("agent.name") }}</label>
             <input v-model="editingAgent.name" class="app-input" />
           </div>
           <div class="agent-modal-field">
-            <label>Role</label>
+            <label>{{ t("agent.role") }}</label>
             <input v-model="editingAgent.role" class="app-input" />
           </div>
           <div class="agent-modal-field">
-            <label>System Prompt</label>
+            <label>{{ t("agent.systemPrompt") }}</label>
             <textarea v-model="editingAgent.details" rows="4" class="app-textarea"></textarea>
           </div>
           <div class="agent-modal-field">
-            <label>Skills</label>
+            <label>{{ t("agent.skills") }}</label>
             <div class="multi-select-wrapper">
-              <button type="button" class="multi-select-trigger" @click="skillDropdownOpen = !skillDropdownOpen; mcpDropdownOpen = false">
+              <button type="button" class="multi-select-trigger" @click.stop="skillDropdownOpen = !skillDropdownOpen; mcpDropdownOpen = false">
                 <span class="multi-select-label">{{ skillDropdownLabel }}</span>
                 <ChevronDown :size="14" class="multi-select-chevron" :class="{ open: skillDropdownOpen }" />
               </button>
               <div v-if="skillDropdownOpen" class="multi-select-panel" @click.stop>
-                <div v-if="props.skills.length === 0" class="multi-select-empty">No skills available.</div>
+                <div v-if="props.skills.length === 0" class="multi-select-empty">{{ t("agent.noSkillsAvailable") }}</div>
                 <label
                   v-for="skill in props.skills"
                   :key="skill.id"
@@ -729,7 +861,7 @@ function resolveModelProfileName(profileId) {
             </div>
           </div>
           <div class="agent-modal-field">
-            <label>Built-in Capabilities</label>
+            <label>{{ t("agent.builtinCapabilities") }}</label>
             <div class="agent-modal-capability-list">
               <button
                 v-for="capability in builtinCapabilityOptions"
@@ -750,14 +882,14 @@ function resolveModelProfileName(profileId) {
             </div>
           </div>
           <div class="agent-modal-field">
-            <label>MCP Servers</label>
+            <label>{{ t("agent.mcpServers") }}</label>
             <div class="multi-select-wrapper">
-              <button type="button" class="multi-select-trigger" @click="mcpDropdownOpen = !mcpDropdownOpen; skillDropdownOpen = false">
+              <button type="button" class="multi-select-trigger" @click.stop="mcpDropdownOpen = !mcpDropdownOpen; skillDropdownOpen = false">
                 <span class="multi-select-label">{{ mcpDropdownLabel }}</span>
                 <ChevronDown :size="14" class="multi-select-chevron" :class="{ open: mcpDropdownOpen }" />
               </button>
               <div v-if="mcpDropdownOpen" class="multi-select-panel" @click.stop>
-                <div v-if="props.mcpServers.length === 0" class="multi-select-empty">No MCP servers available.</div>
+                <div v-if="props.mcpServers.length === 0" class="multi-select-empty">{{ t("agent.noMcpServersAvailable") }}</div>
                 <label
                   v-for="server in props.mcpServers"
                   :key="server.id"
@@ -790,10 +922,10 @@ function resolveModelProfileName(profileId) {
         </div>
         <footer class="agent-modal-footer">
           <button type="button" class="agent-modal-cancel" @click="closeEdit">
-            Cancel
+            {{ t("agent.cancel") }}
           </button>
           <button type="button" class="agent-modal-save" :disabled="isSavingEdit" @click="submitEdit">
-            {{ isSavingEdit ? "Saving..." : "Save" }}
+            {{ isSavingEdit ? t("agent.saving") : t("agent.save") }}
           </button>
         </footer>
       </section>
@@ -807,8 +939,8 @@ function resolveModelProfileName(profileId) {
               <Library :size="20" />
             </div>
             <div>
-              <h3>Local Skills</h3>
-              <p>Workspace Skill Repository</p>
+              <h3>{{ t("agent.localSkills") }}</h3>
+              <p>{{ t("agent.workspaceSkillRepo") }}</p>
             </div>
           </div>
           <div class="skill-store-header-actions">
@@ -834,7 +966,7 @@ function resolveModelProfileName(profileId) {
               </div>
               <span v-if="isSkillInstalled(skill.id)" class="skill-store-installed-badge">
                 <CheckCircle2 :size="12" />
-                Installed
+                {{ t("agent.installed") }}
               </span>
             </div>
             <h4>{{ skill.name }}</h4>
@@ -853,14 +985,14 @@ function resolveModelProfileName(profileId) {
               :disabled="isSavingStore"
               @click="toggleStoreSkill(skill.id)"
             >
-              {{ isSkillInstalled(skill.id) ? "Uninstall" : "Install Skill" }}
+              {{ isSkillInstalled(skill.id) ? t("agent.uninstall") : t("agent.installSkill") }}
             </button>
           </article>
         </div>
 
         <footer class="skill-store-footer">
           <button type="button" class="skill-store-done" @click="closeSkillStore">
-            Done
+            {{ t("agent.done") }}
           </button>
         </footer>
       </section>

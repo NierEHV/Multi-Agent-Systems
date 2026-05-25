@@ -80,7 +80,7 @@ function navigate(tab) {
           <ChevronRight :size="18" class="stat-chevron" />
         </article>
 
-        <article class="glass-panel stat-tile">
+        <article class="glass-panel stat-tile" @click="router.push('/patterns')" style="cursor:pointer">
           <div class="stat-icon stat-icon-green">
             <WorkflowIcon :size="22" />
           </div>
@@ -129,12 +129,12 @@ function navigate(tab) {
         <div>
           <h3>
             <Activity :size="18" class="text-emerald-500" />
-            Default Workflow
+            {{ t("overview.defaultWorkflow") }}
           </h3>
-          <p>This setup is loaded first in Run.</p>
+          <p>{{ t("overview.defaultWorkflowDesc") }}</p>
         </div>
         <button class="text-button" @click="router.push('/playground')">
-          Go to Run
+          {{ t("overview.goToRun") }}
           <ArrowRight :size="14" />
         </button>
       </div>
@@ -159,7 +159,7 @@ function navigate(tab) {
         </div>
       </div>
 
-      <div v-else class="trace-empty">No setup yet.</div>
+      <div v-else class="trace-empty">{{ t("overview.noSetup") }}</div>
     </section>
   </div>
 </template>

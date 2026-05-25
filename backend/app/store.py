@@ -347,8 +347,8 @@ class SQLitePlaygroundStore:
     def list_messages(self, cid, limit=None):
         return self._conversation_repo.list_messages(cid, limit)
 
-    def create_message(self, cid, role, content, agent_name=None):
-        return self._conversation_repo.create_message(cid, role, content, agent_name)
+    def create_message(self, conversation_id, role, content, agent_name=None):
+        return self._conversation_repo.create_message(conversation_id, role, content, agent_name)
 
     def get_recent_messages(self, cid, limit=2):
         return self._conversation_repo.get_recent_messages(cid, limit)

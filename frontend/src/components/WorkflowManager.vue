@@ -158,7 +158,7 @@ async function submit() {
   <section class="page-stack">
     <div class="manager-topbar">
       <div>
-        <h2>Workflows</h2>
+        <h2>{{ t("nav.workflows") }}</h2>
         <p>{{ t("page.workflowsDesc") }}</p>
       </div>
       <button class="primary-button" @click="beginCreate">
@@ -171,7 +171,7 @@ async function submit() {
       <article v-if="isAdding || editingWorkflowId" class="glass-panel add-card add-card-violet workflow-form">
         <div class="workflow-form-grid">
           <div class="page-stack compact-gap">
-            <h4>{{ editingWorkflowId ? "Edit Workflow" : "Basic Config" }}</h4>
+            <h4>{{ editingWorkflowId ? t("workflow.editWorkflow") : t("workflow.basicConfig") }}</h4>
             <input v-model="form.name" :placeholder="t('workflow.name')" />
             <select v-model="form.type" class="workflow-native-select">
               <option
@@ -185,7 +185,7 @@ async function submit() {
             <textarea
               v-model="form.description"
               rows="4"
-              placeholder="Collaboration logic description..."
+              :placeholder="t('workflow.collaborationDesc')"
             />
             <label class="check-row">
               <input v-model="form.finalizer_enabled" type="checkbox" />
@@ -222,7 +222,7 @@ async function submit() {
             </div>
             <div class="inline-actions">
               <button class="accent-button accent-button-violet" :disabled="!canSubmit" @click="submit">
-                {{ editingWorkflowId ? "Save Changes" : t("workflow.save") }}
+                {{ editingWorkflowId ? t("workflow.saveChanges") : t("workflow.save") }}
               </button>
               <button class="ghost-button" @click="cancelForm">{{ t("workflow.cancel") }}</button>
             </div>
@@ -259,7 +259,7 @@ async function submit() {
                 </div>
               </div>
               <span class="workflow-agent-count">
-                {{ workflow.specialist_agent_ids.length }} Agents involved
+                {{ t("workflow.agentsInvolved", { count: workflow.specialist_agent_ids.length }) }}
               </span>
             </div>
           </div>
@@ -278,7 +278,7 @@ async function submit() {
             <button
               class="workflow-icon-action"
               type="button"
-              title="Edit Workflow"
+              :title="t('workflow.editWorkflow')"
               @click.stop="beginEdit(workflow)"
             >
               <Pencil :size="14" />
@@ -286,7 +286,7 @@ async function submit() {
             <button
               class="workflow-icon-action workflow-icon-delete"
               type="button"
-              title="Delete Workflow"
+              :title="t('workflow.deleteWorkflow')"
               @click.stop="removeWorkflow(workflow.id)"
             >
               <Trash2 :size="14" />
