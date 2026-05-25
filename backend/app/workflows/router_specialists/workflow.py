@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import Any, TypedDict
 
 from fastapi import HTTPException
@@ -16,6 +17,7 @@ from ...schemas import (
     WorkflowRunResponse,
 )
 from ...store import InMemoryPlaygroundStore
+from ..base import event, push as _push
 from ..langgraph_adapter import workflow_graph_from_compiled
 from .prompts import (
     build_router_prompt,
@@ -36,15 +38,6 @@ class RouterState(TypedDict, total=False):
     route_reason: str
     specialist_answer: str
     assistant_message: str
-
-
-def event(
-    event_type: str,
-    title: str,
-    detail: str,
-    **payload: object,
-) -> TraceEvent:
-    return TraceEvent(type=event_type, title=title, detail=detail, payload=payload)
 
 
 def _compile_router_app(
@@ -143,10 +136,7 @@ def run_router_specialists(
 
     agent_by_id = {agent.id: agent for agent in agents}
 
-    def push(trace: list[TraceEvent], item: TraceEvent) -> None:
-        trace.append(item)
-        if on_event is not None:
-            on_event(item)
+    push = partial(_push, on_event=on_event)
 
     trace: list[TraceEvent] = []
 

@@ -2,6 +2,17 @@
 
 from ...schemas import AgentDefinition
 
+from ..base import (
+    ROUTER_PROMPT,
+    build_router_prompt,
+    FALLBACK_ROUTE_KEYWORDS,
+    fallback_route_keyword,
+    FINALIZE_PROMPT,
+    build_finalize_prompt,
+    FALLBACK_FINALIZE_RESPONSE,
+    build_fallback_response,
+)
+
 
 PEER_EXECUTION_FINAL_RESPONSE_INSTRUCTION = (
     "Using the tool results already collected above, respond with an execution summary only. "
@@ -59,6 +70,20 @@ PEER_HANDOFF_FINAL_RESPONSE_INSTRUCTION = (
     'If no clearly better peer exists for the remaining work, continue executing instead of handing off. '
     'If the current task is not fully complete, do not stop; either continue executing it yourself or hand it off to a more suitable peer. '
     'Make reasonable assumptions and continue when optional preferences or non-critical details are missing. '
+    'Use "respond_user" only when the user explicitly asked for a direct answer now, or when missing information creates a real blocker that prevents sensible progress. '
+    'Do not return a partial completion, progress update, or next-step note as the terminal action for the current task. '
+    'Do not claim files, documents, mockups, screenshots, or other artifacts unless you actually created or verified them with successful tool results. '
+    'Use "complete" only for work that has already been executed. '
+    'If the message implies future work, remaining implementation, or a next step for another peer, do not use "complete". '
+    'Do not use "complete" for a static shell, placeholder UI, or partial implementation when the current task still requires functional behavior. '
+    'If downstream work remains, prefer "handoff". '
+    'Use "block" only for a real blocker, not for incomplete execution or runtime summary text. '
+    'Allowed actions: {"action":"continue","message":"<what you will continue doing next>"}, '
+    '{"action":"handoff","target_agent_id":"<peer-id>","task_title":"<next task>","message":"<handoff reason>"}, '
+    '{"action":"review","target_agent_id":"<peer-id>","task_title":"<review task>","message":"<review reason>"}, '
+    '{"action":"complete","message":"<task result>"}, '
+    '{"action":"respond_user","message":"<final user-facing answer>"}, '
+    '{"action":"block","message":"<real blocker only>"}.'
 )
 
 
@@ -169,74 +194,3 @@ def _available_outputs_block(reports: list[str]) -> str:
     if not reports:
         return "(nothing yet)"
     return "\n\n---\n\n".join(reports)
-
-
-# Finalizer prompt
-FINALIZE_PROMPT = """你是 workflow finalizer。请根据用户原始请求和 specialist 的回答，
-输出最终对用户可见的答案，控制在 6 句话以内。
-用户请求：{user_input}
-specialist: {agent_name}
-specialist 回复：{specialist_answer}"""
-
-
-def build_finalize_prompt(
-    user_input: str,
-    agent: AgentDefinition,
-    specialist_answer: str,
-) -> str:
-    return FINALIZE_PROMPT.format(
-        user_input=user_input,
-        agent_name=agent.name,
-        specialist_answer=specialist_answer,
-    )
-
-
-FALLBACK_FINALIZE_RESPONSE = (
-    "系统已将请求路由给 {agent_name}。\n"
-    "{agent_name} 的回答如下：\n{answer}"
-)
-
-
-def build_fallback_response(agent_name: str, answer: str) -> str:
-    return FALLBACK_FINALIZE_RESPONSE.format(
-        agent_name=agent_name,
-        answer=answer,
-    )
-
-
-# Router prompt - for initial routing
-ROUTER_PROMPT = """你是 workflow router。请从下面的 specialist agent 中选出最适合处理用户请求的一个。
-只返回一行，格式必须是：agent_id|reason
-可选 agent:
-{agent_catalog}
-用户请求：{user_input}"""
-
-
-def build_router_prompt(user_input: str, agents: list[AgentDefinition]) -> str:
-    """Build the router prompt with agent catalog."""
-    catalog = "\n".join(
-        f"- id={agent.id}; name={agent.name}; description={agent.description}"
-        for agent in agents
-    )
-    return ROUTER_PROMPT.format(
-        user_input=user_input,
-        agent_catalog=catalog,
-    )
-
-
-FALLBACK_ROUTE_KEYWORDS: dict[str, list[str]] = {
-    "architecture": ["架构", "architecture", "design", "边界", "模块"],
-    "writing": ["写", "总结", "文档", "改写", "说明"],
-    "learning": ["学习", "路径", "怎么学", "建议", "步骤"],
-}
-
-
-def fallback_route_keyword(user_input: str, agents: list[AgentDefinition]) -> tuple[str, str] | None:
-    """Fallback routing by keyword matching."""
-    input_lower = user_input.lower()
-    for agent_id, keywords in FALLBACK_ROUTE_KEYWORDS.items():
-        if any(kw.lower() in input_lower for kw in keywords):
-            for agent in agents:
-                if agent.id == agent_id or agent_id in agent.name.lower():
-                    return agent.id, f"keyword match: {keywords}"
-    return None

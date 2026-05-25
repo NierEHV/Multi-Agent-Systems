@@ -22,9 +22,12 @@ from ...schemas import (
     WorkflowRunResponse,
 )
 from ...store import InMemoryPlaygroundStore
+from ..base import event
 from .prompts import (
     _build_peer_execution_prompt,
     _build_peer_decision_prompt,
+    PEER_EXECUTION_FINAL_RESPONSE_INSTRUCTION,
+    PEER_HANDOFF_FINAL_RESPONSE_INSTRUCTION,
     build_finalize_prompt,
     build_fallback_response,
     build_router_prompt,

@@ -17,6 +17,7 @@ from ...schemas import (
     WorkflowRunResponse,
 )
 from ...store import InMemoryPlaygroundStore
+from ..base import event
 from ..langgraph_adapter import workflow_graph_from_compiled
 from .prompts import (
     build_router_prompt,
@@ -49,15 +50,6 @@ class SupervisorState(TypedDict, total=False):
     combined_report: str
     continue_loop: bool
     assistant_message: str
-
-
-def event(
-    event_type: str,
-    title: str,
-    detail: str,
-    **payload: object,
-) -> TraceEvent:
-    return TraceEvent(type=event_type, title=title, detail=detail, payload=payload)
 
 
 def _estimate_max_cycles(user_input: str) -> int:

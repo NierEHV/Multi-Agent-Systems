@@ -16,6 +16,7 @@ from ...schemas import (
     WorkflowRunResponse,
 )
 from ...store import InMemoryPlaygroundStore
+from ..base import event
 from ..langgraph_adapter import workflow_graph_from_compiled
 from .prompts import (
     build_plan_tasks_prompt,
@@ -48,15 +49,6 @@ class PlannerState(TypedDict, total=False):
     task_reports: list[str]
     combined_report: str
     assistant_message: str
-
-
-def event(
-    event_type: str,
-    title: str,
-    detail: str,
-    **payload: object,
-) -> TraceEvent:
-    return TraceEvent(type=event_type, title=title, detail=detail, payload=payload)
 
 
 def _extract_tasks(user_input: str, max_tasks: int = 4) -> list[str]:
