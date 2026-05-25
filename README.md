@@ -1,8 +1,4 @@
-# Multi-Agent Playground
-
-![](https://jyunpan.oss-cn-beijing.aliyuncs.com/github/0.png)
-![](https://jyunpan.oss-cn-beijing.aliyuncs.com/github/1.png)
-
+# Multi-Agent Systems
 
 ## 项目结构
 
